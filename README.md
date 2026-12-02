@@ -501,7 +501,7 @@ geneticist — gets both without us choosing their agent harness for them.
 | --- | --- | --- |
 | Admin | [`admin/INDEX.md`](my-farm-advisor/admin/INDEX.md) | Geoadmin workflows and interactive maps |
 | Data sources | [`data-sources/INDEX.md`](my-farm-advisor/data-sources/INDEX.md) | Data rebuilds, deterministic pipeline runs, intelligence reporting |
-| EDA | [`eda/INDEX.md`](my-farm-advisor/eda/INDEX.md) | Exploration, comparisons, correlations, visualization, time series, field-level EDA across growers |
+| EDA | [`eda/INDEX.md`](my-farm-advisor/eda/INDEX.md) | Exploration, comparisons, correlations, visualization, time series, field-level and field-season EDA |
 | Field management | [`field-management/INDEX.md`](my-farm-advisor/field-management/INDEX.md) | Boundaries, CSB sampling, headlands |
 | Imagery | [`imagery/INDEX.md`](my-farm-advisor/imagery/INDEX.md) | Landsat and Sentinel-2 workflows |
 | Soil | [`soil/INDEX.md`](my-farm-advisor/soil/INDEX.md) | SSURGO, CDL, country routing, poster cards |
@@ -516,6 +516,44 @@ figures, 3 maps, 5 tables, and a manifest — written to
 `$DATA_PIPELINE_DATA_ROOT/data-pipeline/derived/eda/field-comparison/latest/` and kept out of
 Git. Its one-time write-up is
 [`reports/assignment-2/field-level-eda-report.pdf`](reports/assignment-2/field-level-eda-report.pdf).
+
+**`field-season-storyline`** — dashboard skill at
+[`my-farm-advisor/eda/field-season-storyline/`](my-farm-advisor/eda/field-season-storyline/GUIDE.md)
+(`src/field_season_storyline.py`, documented in `GUIDE.md`). It builds one aligned four-panel
+dashboard per field-year — NDVI, precipitation, temperature and extremes, cumulative GDD — on a
+shared Apr 1 – Oct 31 axis, with numbered event markers spanning all four panels and up to five
+generated captions.
+
+- **Selected field-year:** `ia-r3` (Iowa), **2023 — Soybeans**, CDL code 5, 98.4 % of field
+  pixels. Crops by year: 2021 Soybeans · 2022 Corn · 2023 Soybeans · 2024 Corn · 2025 Soybeans.
+- **Inputs, relative to `data-pipeline/`:**
+  `growers/ia-grower-01/farms/iowa-farm/fields/ia-r3/satellite/sentinel/<year>/<scene>/`
+  (`*_ndvi.tif`, `*_scl.tif`), `.../ia-r3/weather/daily_weather.csv`,
+  `.../ia-r3/boundary/field_boundary.geojson`,
+  `growers/ia-grower-01/farms/iowa-farm/derived/tables/iowa_<year>_cdl.csv`, and
+  `shared/cdl/rasters/CDL_<year>_19.tif` for 2024–2025.
+- **Weather metrics:** daily and season precipitation with heavy-rain days (≥ 25 mm) and dry
+  spells (≥ 10 days below 1 mm); daily max/min temperature with hot (≥ 35 °C), warm (≥ 30 °C),
+  cool (≥ 3 June–August days below 22 °C) and frost (≤ 0 °C) days; cumulative GDD at base 10 °C
+  and cap 30 °C plus the date 50 % of seasonal GDD is reached.
+- **Dashboard image, relative to `data-pipeline/`:**
+  `derived/eda/field-season-storyline/ia-r3/2023/dashboard.png`, with `metrics.json` and
+  `events.csv` beside it. Committed copies, one per year:
+  [`reports/assignment-3/`](reports/assignment-3) (`ia-r3_<year>_dashboard.png`, 2021–2025).
+- **Rerun:** with the pipeline venv —
+  ```
+  export DATA_PIPELINE_DATA_ROOT=~/my-farm-advisor-runtime
+  PY=$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python
+  SKILL=my-farm-advisor/eda/field-season-storyline/src/field_season_storyline.py
+  $PY $SKILL --field ia-r3 --year 2023 --check-inputs
+  $PY $SKILL --field ia-r3 --year 2023
+  $PY $SKILL --field ia-r3 --all-years
+  ```
+- **Known limitations:** 7 usable Sentinel scenes per season with 28–47 day gaps, so green-up
+  is bracketed rather than dated (no scene exists between 4 May and 20 Jun 2023); weather is
+  gridded NASA POWER and nearly identical across a farm; CDL 2024–2025 is sampled from
+  `shared/cdl/rasters/` because the derived tables stop at 2023; only Iowa and Illinois fields
+  carry Sentinel NDVI, so Nebraska is out of scope.
 
 ### 🌱 My Farm Breeding Trial Management
 
