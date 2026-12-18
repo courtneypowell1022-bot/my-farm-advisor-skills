@@ -500,6 +500,7 @@ geneticist — gets both without us choosing their agent harness for them.
 | Area | Index | Examples of work |
 | --- | --- | --- |
 | Admin | [`admin/INDEX.md`](my-farm-advisor/admin/INDEX.md) | Geoadmin workflows and interactive maps |
+| Dashboard | [`dashboard/INDEX.md`](my-farm-advisor/dashboard/INDEX.md) | Grower-level Row Crop Intelligence Dash/Plotly dashboard |
 | Data sources | [`data-sources/INDEX.md`](my-farm-advisor/data-sources/INDEX.md) | Data rebuilds, deterministic pipeline runs, intelligence reporting |
 | EDA | [`eda/INDEX.md`](my-farm-advisor/eda/INDEX.md) | Exploration, comparisons, correlations, visualization, time series, field-level and field-season EDA |
 | Field management | [`field-management/INDEX.md`](my-farm-advisor/field-management/INDEX.md) | Boundaries, CSB sampling, headlands |
@@ -554,6 +555,62 @@ generated captions.
   gridded NASA POWER and nearly identical across a farm; CDL 2024–2025 is sampled from
   `shared/cdl/rasters/` because the derived tables stop at 2023; only Iowa and Illinois fields
   carry Sentinel NDVI, so Nebraska is out of scope.
+
+#### Row Crop Intelligence Dashboard (Final Project)
+
+**Reusable grower-level dashboard skill:** [`my-farm-advisor/dashboard/row-crop-intelligence/`](my-farm-advisor/dashboard/row-crop-intelligence/GUIDE.md).
+It integrates field boundaries, SSURGO soil, NASA POWER weather, CDL rotation history,
+Sentinel-2 NDVI and field summary metrics into one Dash + Plotly application. Selecting a
+grower includes **all fields on all of that grower's farms**; the demo build covers all
+three growers (30 fields, 17,910.4 acres). Full narrative, interpretation and AI-usage
+notes are in
+[`reports/final-project/SUPPLEMENTARY_DASHBOARD_INFO.md`](reports/final-project/SUPPLEMENTARY_DASHBOARD_INFO.md).
+
+**Dependencies:** the runtime data-pipeline virtualenv (or `pip install -r
+my-farm-advisor/dashboard/row-crop-intelligence/requirements.txt`) with `dash` (tested
+4.5.2), `plotly` (7.2.0), `pandas`, `numpy`, `geopandas` and `rasterio`.
+
+**Run the skill and create the dashboard:**
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/home/coder/my-farm-advisor-runtime
+PY="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
+SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
+
+# Validate layers, build runtime tables/map/manifest, then serve
+"$PY" "$SKILL" --grower all --check-inputs
+"$PY" "$SKILL" --grower all --build
+"$PY" "$SKILL" --grower all --build --serve --host 127.0.0.1 --port 8050
+
+# All fields for one grower
+"$PY" "$SKILL" --grower ia-grower-01 --check-inputs
+"$PY" "$SKILL" --grower ia-grower-01 --build --serve --port 8051
+```
+
+**Where to look in the runtime dataset:** built tables, field-boundary GeoJSON and the
+provenance manifest go to
+`${DATA_PIPELINE_DATA_ROOT}/data-pipeline/derived/dashboards/row-crop-intelligence/<scope-slug>/latest/`
+(`all-growers` for multi-grower builds; the grower slug for one grower). The build writes
+`field_summary.csv`, `soil_health.csv`, `weather_field_year.csv`, `crop_mix.csv`,
+`ndvi_year.csv`, `ndvi_timeseries.csv`, `boundaries.geojson` and `manifest.json`; raw
+inputs under `growers/` are only read, never modified or committed.
+
+**Dashboard sections:** grower/year filter bar and KPI cards; generated findings and
+recommended actions; soil component ranking, organic-matter vs. CEC scatter, formula and
+lowest-field detail; crop-mix/rotation chart; shared-scale grower field map with Albers USA
+projection and metric selector; annual climate trends and rainfall-vs-GDD snapshot; peak
+NDVI heatmap with explicit partial-coverage caveat; sortable field explorer; and methods,
+provenance, caveats and re-run instructions. The Soil Health Score is a transparent fixed-band
+0–100 screening index (30% organic matter, 20% pH, 20% CEC, 15% AWC, 15% drainage) and crop
+diversity is measured from CDL 2019–2023.
+
+**Demo findings:** Iowa averages 70.5 on soil (range 57.8–82.4), above Illinois (53.4) and
+Nebraska (53.7). `il-r3` (45.6) and `ne-r10` (48.5) are the lowest scorers and both are
+continuous corn; five fields total are continuous corn. Nebraska averages 20.9 days
+≥ 35°C and 480.9 mm growing-season rainfall versus 5.7 days/616.6 mm in Iowa and
+1.0 day/623.5 mm in Illinois. Real Sentinel-2 NDVI exists for 8 of 30 fields (Iowa 4/10,
+Illinois 4/10, Nebraska 0/10; 245 in-season scenes), so NDVI is shown only for covered
+fields and never imputed.
 
 ### 🌱 My Farm Breeding Trial Management
 

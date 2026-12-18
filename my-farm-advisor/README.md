@@ -273,6 +273,7 @@ The umbrella entrypoint is [`SKILL.md`](SKILL.md). From there, the skill routes 
 | Area             | What it covers                                                         | Start here                                               |
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
 | Admin            | Geospatial administration and interactive map workflows                | [`admin/INDEX.md`](admin/INDEX.md)                       |
+| Dashboard        | Grower-level Row Crop Intelligence Dash/Plotly dashboard               | [`dashboard/INDEX.md`](dashboard/INDEX.md)               |
 | Data Sources     | Canonical rebuilds, data pipelines, and farm intelligence reporting    | [`data-sources/INDEX.md`](data-sources/INDEX.md)         |
 | EDA              | Exploratory analysis, comparisons, correlations, and time-series views | [`eda/INDEX.md`](eda/INDEX.md)                           |
 | Field Management | Boundaries, field sampling, and headlands workflows                    | [`field-management/INDEX.md`](field-management/INDEX.md) |
@@ -281,6 +282,38 @@ The umbrella entrypoint is [`SKILL.md`](SKILL.md). From there, the skill routes 
 | Terrain          | DEM source policy, elevation provenance, and terrain derivatives       | [`terrain/INDEX.md`](terrain/INDEX.md)                   |
 | Strategy         | Crop strategy and maturity planning workflows                          | [`strategy/INDEX.md`](strategy/INDEX.md)                 |
 | Weather          | NASA POWER weather ingestion and downstream weather analysis           | [`weather/INDEX.md`](weather/INDEX.md)                   |
+
+## Grower-Level Dashboard Skill
+
+The reusable [`row-crop-intelligence`](dashboard/row-crop-intelligence/GUIDE.md) skill builds
+and serves a Dash + Plotly dashboard covering every field a grower manages. It joins cached
+field boundaries, SSURGO soil, NASA POWER growing-season weather, CDL 2019–2023 rotation
+history and real Sentinel-2 NDVI where available, writes analysis-ready tables and a
+provenance manifest to the runtime, then serves KPIs, exploratory charts, a shared-scale
+field map, climate analysis, a Soil Health Score/crop-diversity view, a field explorer and
+decision-support text.
+
+From the repository root:
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/home/coder/my-farm-advisor-runtime
+PY="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
+SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
+
+"$PY" "$SKILL" --grower all --check-inputs   # or --grower ia-grower-01
+"$PY" "$SKILL" --grower all --build
+"$PY" "$SKILL" --grower all --build --serve --host 127.0.0.1 --port 8050
+```
+
+Dependencies are listed in
+[`dashboard/row-crop-intelligence/requirements.txt`](dashboard/row-crop-intelligence/requirements.txt)
+and are already in the data-pipeline virtualenv (`dash`, `plotly`, `pandas`, `numpy`,
+`geopandas`, `rasterio`). Runtime outputs go to
+`${DATA_PIPELINE_DATA_ROOT}/data-pipeline/derived/dashboards/row-crop-intelligence/<scope-slug>/latest/`
+and stay out of Git. See [`GUIDE.md`](dashboard/row-crop-intelligence/GUIDE.md) for inputs,
+metric definitions, caveats and validation, and the root
+[`reports/final-project/SUPPLEMENTARY_DASHBOARD_INFO.md`](../reports/final-project/SUPPLEMENTARY_DASHBOARD_INFO.md)
+for project narrative, interpretation and AI-usage documentation.
 
 ## Typical Workflow
 
@@ -339,6 +372,7 @@ This skill is the main farm-specific intelligence layer. The rest of the reposit
 
 - Umbrella router: [`SKILL.md`](SKILL.md)
 - Top-level navigation: [`INDEX.md`](INDEX.md)
+- Row Crop Intelligence dashboard: [`dashboard/row-crop-intelligence/GUIDE.md`](dashboard/row-crop-intelligence/GUIDE.md)
 - Farm data rebuild: [`data-sources/farm-data-rebuild/AGENTS.md`](data-sources/farm-data-rebuild/AGENTS.md)
 - Farm reporting: [`data-sources/farm-intelligence-reporting/AGENTS.md`](data-sources/farm-intelligence-reporting/AGENTS.md)
 - Field boundaries: [`field-management/field-boundaries/GUIDE.md`](field-management/field-boundaries/GUIDE.md)
