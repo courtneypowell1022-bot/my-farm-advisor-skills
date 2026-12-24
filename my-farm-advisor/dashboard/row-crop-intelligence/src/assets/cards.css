@@ -269,3 +269,155 @@
   .mini-grid { grid-template-columns: minmax(0, 1fr); }
   .weight-row { grid-template-columns: 104px minmax(0, 1fr) 40px; }
 }
+
+/* Grower check-in one-page view */
+.checkin-stack { display: flex; flex-direction: column; gap: 16px; }
+.checkin-page {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 20px 22px 16px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+.checkin-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  border-bottom: 2px solid var(--green);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+.checkin-top h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+}
+.checkin-meta { text-align: right; font-size: 10.5px; line-height: 1.5; white-space: nowrap; }
+.checkin-stats { margin-bottom: 8px; }
+.checkin-stats .mini-grid { margin-top: 0; }
+.checkin-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 6px 0 12px;
+  color: #34483a;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.checkin-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.checkin-panel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fbfcfa;
+}
+.checkin-panel .tag-row { margin: 4px 0 0; }
+.flag-chip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid #d5e1d4;
+  background: #eef4ed;
+  color: #315b43;
+  border-radius: 8px;
+  padding: 3px 8px;
+  margin: 2px 4px 2px 0;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.flag-chip b { margin-left: 2px; }
+.flag-chip small { font-size: 9.5px; font-weight: 500; color: #486355; }
+.flag-low_crop_health { background: #f9e9e4; border-color: #e7c1b5; color: #8d3a27; }
+.flag-poor_drainage { background: #e9f1f6; border-color: #bfd5e2; color: #255d79; }
+.flag-low_organic_matter { background: #fbf2dc; border-color: #e6d19e; color: #7b5510; }
+.flag-low_soil_health { background: #f3ebf5; border-color: #d8c2de; color: #5d3d68; }
+.watch-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-top: 4px;
+}
+.watch-table th {
+  text-align: left;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #486355;
+  padding: 5px 6px;
+  background: #edf4ec;
+  border: 1px solid #d7e2d6;
+}
+.watch-table td {
+  vertical-align: top;
+  padding: 7px 6px;
+  border: 1px solid #dfe7dd;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.checkin-field-cell { width: 15%; }
+.checkin-flags-cell { width: 37%; }
+.checkin-plan-cell { width: 23%; }
+.checkin-next-cell { width: 25%; }
+.checkin-field-cell strong { display: block; font-size: 12px; }
+.checkin-field-cell small,
+.checkin-plan-cell small { display: block; color: var(--muted); font-size: 9.5px; margin-top: 3px; }
+.plan {
+  display: inline-block;
+  border: 1px solid #d6e2d5;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.plan-zone { background: #e7f2e7; border-color: #bcd5be; color: #1f5839; }
+.plan-simple { background: #fbf0df; border-color: #e5cfaa; color: #84520d; }
+.partial { margin-top: 3px; color: #84520d; font-size: 9.5px; font-style: italic; }
+.checkin-page .none { margin: 8px 0; color: var(--muted); font-size: 11.5px; }
+.checkin-print-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+.checkin-print-row code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  background: #edf3eb;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #2f4b39;
+}
+.checkin-print-link {
+  color: #1f5a3d;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.checkin-foot {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+@media (max-width: 860px) {
+  .checkin-panels { grid-template-columns: minmax(0, 1fr); }
+  .watch-table { display: block; overflow-x: auto; }
+}
+@media print {
+  .topbar, .filter-bar, .footer, .checkin-print-row { display: none !important; }
+  .checkin-page { break-inside: avoid; box-shadow: none; border-color: #bbb; }
+}

@@ -587,22 +587,43 @@ SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
 "$PY" "$SKILL" --grower ia-grower-01 --build --serve --port 8051
 ```
 
-**Where to look in the runtime dataset:** built tables, field-boundary GeoJSON and the
-provenance manifest go to
+**Where to look in the runtime dataset:** built tables, field-boundary GeoJSON, printable
+check-ins and the provenance manifest go to
 `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/derived/dashboards/row-crop-intelligence/<scope-slug>/latest/`
 (`all-growers` for multi-grower builds; the grower slug for one grower). The build writes
-`field_summary.csv`, `soil_health.csv`, `weather_field_year.csv`, `crop_mix.csv`,
-`ndvi_year.csv`, `ndvi_timeseries.csv`, `boundaries.geojson` and `manifest.json`; raw
-inputs under `growers/` are only read, never modified or committed.
+`field_summary.csv`, `field_sampling.csv`, `soil_health.csv`, `spray_days_monthly.csv`,
+`weather_field_year.csv`, `crop_mix.csv`, `ndvi_year.csv`, `ndvi_timeseries.csv`,
+`boundaries.geojson`, `manifest.json` and one standalone printable
+`checkins/<grower>_checkin.html` per grower; raw inputs under `growers/` are only read,
+never modified or committed.
 
 **Dashboard sections:** grower/year filter bar and KPI cards; generated findings and
 recommended actions; soil component ranking, organic-matter vs. CEC scatter, formula and
-lowest-field detail; crop-mix/rotation chart; shared-scale grower field map with Albers USA
-projection and metric selector; annual climate trends and rainfall-vs-GDD snapshot; peak
-NDVI heatmap with explicit partial-coverage caveat; sortable field explorer; and methods,
+lowest-field detail; crop-mix/rotation chart; **sampling plan** with mixed-field score bars,
+formula and audit table; shared-scale grower field map (defaulting to the mixed-field score,
+with sampling-design markers/legend and Albers USA projection); annual climate trends and
+rainfall-vs-GDD snapshot; **spray-window** monthly weather-suitable days compared with
+stressed/watchlist fields; peak NDVI heatmap with explicit partial-coverage caveat;
+**grower check-in** one-page views plus printable HTML; sortable field explorer; and methods,
 provenance, caveats and re-run instructions. The Soil Health Score is a transparent fixed-band
 0–100 screening index (30% organic matter, 20% pH, 20% CEC, 15% AWC, 15% drainage) and crop
 diversity is measured from CDL 2019–2023.
+
+**Sampling, spray and check-in additions:** the mixed-field score is 60% soil mix (60%
+property contrast across OM/AWC/clay/drainage fixed-band weighted p90−p10 spreads + 40%
+inverse-Simpson soil-type diversity from equal-area per-field SSURGO map-unit shares) and
+40% crop-health mix (median per-scene within-field NDVI p90−p10, fixed 0–0.18 band) where
+real NDVI exists; fields without NDVI use the soil-only score and are tagged **“Partial —
+soil only; NDVI unavailable.”** (never imputed). The fixed absolute split is **≥60 → zone
+sampling (2–3 zones; ≥80 → 3 zones)**, **<60 → one simple composite sample**; sampling
+design is separate from High/Medium/Routine urgency, and bands are fixed rather than
+per-grower quantiles. Spray days average daily weather across each farm and count Apr–Oct
+farm-days meeting wind ≤4.5 m/s, precipitation ≤0.2 mm, mean temperature 5–30°C and
+RH ≤90%; weather is gridded/field-centroid, so comparison with stressed fields is
+farm-level screening, not causal. Check-in flags: low crop health (five-year mean peak
+NDVI <0.65, only where NDVI exists), poor drainage (poorly/very poorly drained), low
+organic matter (OM <3.0%) and low Soil Health Score (<55). Formulas, thresholds, coverage
+and limitations are in the skill `GUIDE.md`, manifest and supplementary report.
 
 **Demo findings:** Iowa averages 70.5 on soil (range 57.8–82.4), above Illinois (53.4) and
 Nebraska (53.7). `il-r3` (45.6) and `ne-r10` (48.5) are the lowest scorers and both are
@@ -610,7 +631,11 @@ continuous corn; five fields total are continuous corn. Nebraska averages 20.9 d
 ≥ 35°C and 480.9 mm growing-season rainfall versus 5.7 days/616.6 mm in Iowa and
 1.0 day/623.5 mm in Illinois. Real Sentinel-2 NDVI exists for 8 of 30 fields (Iowa 4/10,
 Illinois 4/10, Nebraska 0/10; 245 in-season scenes), so NDVI is shown only for covered
-fields and never imputed.
+fields and never imputed. The mixed-field score splits 8 of 30 fields to zone sampling
+(1 three-zone, 7 two-zone) and 22 to simple composite, with 22 soil-only partial fields.
+Watchlist check-in counts are IA 9 (poor drainage), IL 7 (2 low OM, 6 low score, 2 low
+NDVI) and NE 10 (10 low OM, 7 low score); five-year mean weather-suitable spray days are
+IL 73.0, IA 60.0 and NE 57.4.
 
 ### 🌱 My Farm Breeding Trial Management
 

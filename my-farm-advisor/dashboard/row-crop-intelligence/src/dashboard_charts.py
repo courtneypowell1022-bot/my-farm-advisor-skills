@@ -40,6 +40,25 @@ SOIL_UNITS = {
     "drainage": ("drainage_class", "", 0),
 }
 MAP_METRICS: dict[str, dict[str, Any]] = {
+    "mixed_field_score": {
+        "label": "Mixed-field sampling score",
+        "colorbar": "Mixed-field score (0–100)",
+        "colorscale": [
+            [0.0, "#b94e3b"],
+            [0.35, "#e2ad60"],
+            [0.60, "#f1dfb3"],
+            [0.80, "#9fc38e"],
+            [1.0, "#1f5a3d"],
+        ],
+        "digits": 1,
+        "suffix": "",
+        "fixed_range": (0.0, 100.0),
+        "story": (
+            "Fields at or above 60 are recommended for zone sampling (2–3 zones); "
+            "below 60 one simple composite sample. Fields without real NDVI use the "
+            "soil-only score and are tagged Partial — soil only; NDVI unavailable."
+        ),
+    },
     "soil_health_score": {
         "label": "Soil Health Score",
         "colorbar": "Score (0–100)",
@@ -124,6 +143,11 @@ def grower_color(slug: str, order: list[str] | None = None) -> str:
     if order and slug in order:
         return GROWER_FALLBACK_COLORS[order.index(slug) % len(GROWER_FALLBACK_COLORS)]
     return GROWER_FALLBACK_COLORS[0]
+
+
+def _natural_key(value: Any) -> tuple[int, str]:
+    match = re.search(r"(\d+)$", str(value))
+    return (int(match.group(1)) if match else 10**9, str(value))
 
 
 def grower_short(display_name: str) -> str:
@@ -764,12 +788,42 @@ def format_metric_value(metric: str, value: Any) -> str:
     return fmt_num(value, int(cfg["digits"]), str(cfg["suffix"]))
 
 
+def _is_true(value: Any) -> bool:
+    if value is None:
+        return False
+    try:
+        if pd.isna(value):
+            return False
+    except (TypeError, ValueError):
+        pass
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "1", "yes", "y"}
+    return bool(value)
+
+
 def build_map_insight(data: Any, fields_scope: pd.DataFrame, metric: str) -> dict[str, str]:
     cfg = MAP_METRICS[metric]
     values = fields_scope[metric].astype(float)
     min_row = fields_scope.loc[values.idxmin()]
     max_row = fields_scope.loc[values.idxmax()]
-    if metric == "crop_diversity":
+    if metric == "mixed_field_score":
+        zone = fields_scope[fields_scope["sampling_design_code"].astype(str) == "zone"]
+        simple = fields_scope[fields_scope["sampling_design_code"].astype(str) == "simple"]
+        partial = fields_scope[fields_scope["sampling_partial"].map(_is_true)]
+        three = fields_scope[pd.to_numeric(fields_scope["sampling_zones"], errors="coerce") >= 3]
+        text = (
+            f"Mean mixed-field score {values.mean():.1f} (range "
+            f"{format_metric_value(metric, min_row[metric])} on {min_row['field_id']} to "
+            f"{format_metric_value(metric, max_row[metric])} on {max_row['field_id']}). "
+            f"{len(zone)} of {len(fields_scope)} fields are at or above the fixed "
+            f"score ≥60 split and assigned zone sampling "
+            f"({len(three)} get 3 zones, {len(zone) - len(three)} get 2 zones); "
+            f"{len(simple)} get one simple composite sample. "
+            f"{len(partial)} field(s) are soil-only partial scores because NDVI is "
+            f"unavailable. Sampling design is separate from sampling urgency. "
+            f"{cfg['story']}"
+        )
+    elif metric == "crop_diversity":
         one = fields_scope.loc[values <= 1, "field_id"].tolist()
         text = (
             f"{len(one)} of {len(fields_scope)} fields are continuous corn (1 crop) and "
@@ -828,10 +882,34 @@ def build_map_figure(data: Any, fields_scope: pd.DataFrame, metric: str) -> go.F
         center_lat = float((sub["centroid_lat"].min() + sub["centroid_lat"].max()) / 2.0)
         hover_texts = []
         for row in sub.itertuples():
+            partial = _is_true(getattr(row, "sampling_partial", False))
+            design = str(getattr(row, "sampling_design", "") or "")
+            design_detail = str(getattr(row, "sampling_design_detail", "") or design)
+            priority = str(getattr(row, "sampling_priority", "") or "")
+            zones = getattr(row, "sampling_zones", None)
+            extra = ""
+            if metric == "mixed_field_score" or design:
+                extra = (
+                    f"Sampling design: <b>{design_detail}</b>"
+                    + (f" · {zones} zone(s)" if pd.notna(zones) else "")
+                    + f"<br>Sampling priority: {priority} · "
+                    f"Soil mix {float(getattr(row, 'soil_mix_score', float('nan'))):.1f}"
+                )
+                crop_mix = getattr(row, "crop_health_mix_score", float("nan"))
+                if _is_true(getattr(row, "has_ndvi", False)) and pd.notna(crop_mix):
+                    extra += f" · Crop-health mix {float(crop_mix):.1f}"
+                else:
+                    extra += " · Crop-health mix unavailable (no NDVI)"
+                if partial:
+                    extra += (
+                        "<br><b>Partial — soil only; NDVI unavailable.</b>"
+                    )
+                extra += "<br>"
             hover_texts.append(
                 f"<b>{row.field_id}</b> · {row.grower_name}<br>"
                 f"{row.county} County, {row.state} · {row.area_acres:,.0f} ac<br>"
                 f"{cfg['label']}: <b>{format_metric_value(metric, getattr(row, metric))}</b><br>"
+                f"{extra}"
                 f"Soil Health {row.soil_health_score:.1f} · OM {row.soil_om_pct:.1f}% · "
                 f"pH {row.soil_ph:.2f}<br>"
                 f"Rotation: {row.rotation_sequence}<br>"
@@ -864,6 +942,7 @@ def build_map_figure(data: Any, fields_scope: pd.DataFrame, metric: str) -> go.F
                 zmin=cmin,
                 zmax=cmax,
                 showscale=col_index == 1,
+                showlegend=False,
                 colorbar=colorbar,
                 marker_line_width=1.0,
                 marker_line_color="#ffffff",
@@ -888,6 +967,35 @@ def build_map_figure(data: Any, fields_scope: pd.DataFrame, metric: str) -> go.F
             row=1,
             col=col_index,
         )
+        if metric == "mixed_field_score":
+            for design_code, design_name, symbol, color in [
+                ("zone", "Zone sampling (2–3 zones)", "circle", "#1b3829"),
+                ("simple", "Simple composite sample", "square", "#a96d16"),
+            ]:
+                design_sub = sub[
+                    sub["sampling_design_code"].astype(str) == design_code
+                ]
+                if design_sub.empty:
+                    continue
+                fig.add_trace(
+                    go.Scattergeo(
+                        lon=design_sub["centroid_lon"].tolist(),
+                        lat=design_sub["centroid_lat"].tolist(),
+                        mode="markers",
+                        name=design_name,
+                        legendgroup=design_code,
+                        showlegend=col_index == 1,
+                        marker=dict(
+                            size=8,
+                            symbol=symbol,
+                            color=color,
+                            line=dict(width=1.4, color="#ffffff"),
+                        ),
+                        hoverinfo="skip",
+                    ),
+                    row=1,
+                    col=col_index,
+                )
         geo_key = "geo" if col_index == 1 else f"geo{col_index}"
         getattr(fig.layout, geo_key).update(
             scope="usa",
@@ -915,9 +1023,22 @@ def build_map_figure(data: Any, fields_scope: pd.DataFrame, metric: str) -> go.F
     _apply_base_layout(
         fig,
         height=height,
-        showlegend=False,
-        margin=dict(l=8, r=88, t=44, b=6),
+        showlegend=metric == "mixed_field_score",
+        margin=dict(l=8, r=88, t=52 if metric == "mixed_field_score" else 44, b=6),
     )
+    if metric == "mixed_field_score":
+        fig.update_layout(
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=1.0,
+                xanchor="left",
+                x=0.0,
+                bgcolor="rgba(255,255,255,0.82)",
+                font=dict(size=10.5),
+                itemsizing="constant",
+            )
+        )
     return fig
 
 
@@ -1166,6 +1287,381 @@ def build_ndvi_figure(data: Any, fields_scope: pd.DataFrame) -> go.Figure:
     )
     fig.update_xaxes(title_text="Growing season", showgrid=False, type="category")
     fig.update_yaxes(autorange="reversed", showgrid=False, tickfont=dict(size=11))
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# sampling plan and spray-window figures
+# ---------------------------------------------------------------------------
+def build_sampling_insight(data: Any, fields_scope: pd.DataFrame) -> dict[str, Any]:
+    n_fields = int(len(fields_scope))
+    zone = fields_scope[fields_scope["sampling_design_code"].astype(str) == "zone"]
+    simple = fields_scope[fields_scope["sampling_design_code"].astype(str) == "simple"]
+    three = fields_scope[pd.to_numeric(fields_scope["sampling_zones"], errors="coerce") >= 3]
+    partial = fields_scope[fields_scope["sampling_partial"].map(_is_true)]
+    high = fields_scope[fields_scope["sampling_priority"].astype(str) == "High"]
+    watch = fields_scope[pd.to_numeric(fields_scope["watch_flag_count"], errors="coerce").fillna(0) > 0]
+    score_mean = float(pd.to_numeric(fields_scope["mixed_field_score"], errors="coerce").mean())
+    stats = [
+        ("Mean mixed score", fmt_num(score_mean, 1)),
+        ("Zone sampling", f"{len(zone)} of {n_fields}"),
+        ("Simple sample", f"{len(simple)} of {n_fields}"),
+        ("Partial soil-only", f"{len(partial)} of {n_fields}"),
+        ("High priority", f"{len(high)} of {n_fields}"),
+        ("Watchlist fields", f"{len(watch)} of {n_fields}"),
+    ]
+    top_zone = fields_scope.sort_values("mixed_field_score", ascending=False).head(3)
+    top_text = ", ".join(
+        f"{row.field_id} ({row.mixed_field_score:.0f})"
+        for row in top_zone.itertuples()
+    )
+    text = (
+        f"Using the fixed absolute score threshold of 60, {len(zone)} of {n_fields} fields "
+        f"are assigned zone sampling ({len(three)} with 3 zones at score ≥80; "
+        f"{len(zone) - len(three)} with 2 zones at 60–79) and {len(simple)} get one simple "
+        f"composite sample. Highest mixed-field scores: {top_text}. "
+        f"{len(partial)} field(s) are scored soil-only because Sentinel-2 NDVI is "
+        "unavailable and are labelled partial. Sampling design is separate from sampling "
+        "urgency: High/Medium/Routine priority comes from soil check-in flags, not from "
+        "the design threshold."
+    )
+    return {"stats": stats, "text": text}
+
+
+def build_sampling_figure(data: Any, fields_scope: pd.DataFrame) -> go.Figure:
+    if fields_scope.empty:
+        return _empty_figure("No fields available for sampling scoring")
+    df = fields_scope.copy()
+    df["_sort"] = df["field_id"].map(_natural_key)
+    df = df.sort_values(["mixed_field_score", "_sort"], ascending=[True, True]).reset_index(drop=True)
+    labels = df["field_id"].astype(str).tolist()
+    partial = df["sampling_partial"].map(_is_true).to_numpy()
+    soil_mix = pd.to_numeric(df["soil_mix_score"], errors="coerce").to_numpy(dtype=float)
+    crop_mix = pd.to_numeric(df["crop_health_mix_score"], errors="coerce").to_numpy(dtype=float)
+    mixed = pd.to_numeric(df["mixed_field_score"], errors="coerce").to_numpy(dtype=float)
+    covered_soil = np.where(partial, 0.0, soil_mix * 0.60)
+    partial_soil = np.where(partial, soil_mix, np.nan)
+    crop_part = np.where(partial, np.nan, crop_mix * 0.40)
+    design = df["sampling_design_detail"].astype(str).tolist()
+    priority = df["sampling_priority"].astype(str).tolist()
+    flags = pd.to_numeric(df["watch_flag_count"], errors="coerce").fillna(0).astype(int).tolist()
+    evidence = df["sampling_evidence"].astype(str).tolist()
+    custom = [
+        [
+            str(df.loc[i, "grower_name"]),
+            round(float(soil_mix[i]), 1) if math.isfinite(soil_mix[i]) else None,
+            round(float(crop_mix[i]), 1) if math.isfinite(crop_mix[i]) else "Unavailable",
+            round(float(mixed[i]), 1) if math.isfinite(mixed[i]) else None,
+            design[i],
+            priority[i],
+            int(flags[i]),
+            evidence[i],
+        ]
+        for i in range(len(df))
+    ]
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=covered_soil,
+            orientation="h",
+            name="Soil mix contribution (NDVI covered, 60% weight)",
+            marker=dict(color="#264f38", line=dict(width=0)),
+            customdata=custom,
+            hovertemplate=(
+                "<b>%{y}</b> · %{customdata[0]}<br>"
+                "Mixed-field score: <b>%{customdata[3]}</b><br>"
+                "Soil mix: %{customdata[1]} · Crop-health mix: %{customdata[2]}<br>"
+                "Design: %{customdata[4]}<br>"
+                "Sampling priority: %{customdata[5]} · Watch flags: %{customdata[6]}<br>"
+                "Evidence: %{customdata[7]}<extra></extra>"
+            ),
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=partial_soil,
+            orientation="h",
+            name="Soil-only score — Partial, NDVI unavailable",
+            marker=dict(
+                color="#c58b2b",
+                line=dict(width=0),
+                pattern=dict(shape="/", fgcolor="rgba(255,255,255,0.55)", size=6),
+            ),
+            customdata=custom,
+            hovertemplate=(
+                "<b>%{y}</b> · %{customdata[0]}<br>"
+                "Mixed-field score (soil-only): <b>%{customdata[3]}</b><br>"
+                "Soil mix: %{customdata[1]} · Crop-health mix: unavailable (no NDVI)<br>"
+                "Design: %{customdata[4]}<br>"
+                "Sampling priority: %{customdata[5]} · Watch flags: %{customdata[6]}<br>"
+                "Evidence: %{customdata[7]}<extra></extra>"
+            ),
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=crop_part,
+            orientation="h",
+            name="Crop-health mix contribution (NDVI, 40% weight)",
+            marker=dict(color="#2c6e8f", line=dict(width=0)),
+            customdata=custom,
+            hovertemplate=(
+                "<b>%{y}</b> · %{customdata[0]}<br>"
+                "Mixed-field score: <b>%{customdata[3]}</b><br>"
+                "Soil mix: %{customdata[1]} · Crop-health mix: %{customdata[2]}<br>"
+                "Design: %{customdata[4]}<br>"
+                "Sampling priority: %{customdata[5]} · Watch flags: %{customdata[6]}<br>"
+                "Evidence: %{customdata[7]}<extra></extra>"
+            ),
+        )
+    )
+    n = len(labels)
+    fig.add_vline(x=60, line_width=1.4, line_dash="dash", line_color="#9e3d2c")
+    fig.add_vline(x=80, line_width=1.1, line_dash="dot", line_color="#7a8a7c")
+    fig.add_annotation(
+        x=60,
+        y=1.015,
+        yref="paper",
+        text="60 = zone sampling split",
+        showarrow=False,
+        font=dict(size=9.5, color="#8d3a27", family=PLOT_FONT),
+        xanchor="left",
+    )
+    fig.add_annotation(
+        x=80,
+        y=1.015,
+        yref="paper",
+        text="80 = 3 zones",
+        showarrow=False,
+        font=dict(size=9.5, color="#5f7064", family=PLOT_FONT),
+        xanchor="left",
+    )
+    _apply_base_layout(
+        fig,
+        height=max(390, 130 + 27 * n),
+        margin=dict(l=78, r=24, t=58, b=52),
+    )
+    fig.update_layout(barmode="stack", legend=dict(orientation="h", y=1.08, x=0.0, xanchor="left"))
+    _style_cartesian(fig, xgrid=True, ygrid=False)
+    fig.update_xaxes(title_text="Mixed-field sampling score (0–100)", range=[0, max(100, float(np.nanmax(mixed)) + 5)])
+    fig.update_yaxes(autorange="reversed", tickfont=dict(size=10 if n > 18 else 11))
+    return fig
+
+
+def build_sampling_records(fields_scope: pd.DataFrame) -> list[dict[str, Any]]:
+    df = fields_scope.copy()
+    df["_sort"] = df["field_id"].map(_natural_key)
+    df = df.sort_values(["mixed_field_score", "_sort"], ascending=[False, True])
+    records: list[dict[str, Any]] = []
+    for row in df.itertuples():
+        partial = _is_true(getattr(row, "sampling_partial", False))
+        crop_mix = getattr(row, "crop_health_mix_score", float("nan"))
+        flags = []
+        if _is_true(getattr(row, "flag_low_crop_health", False)):
+            flags.append("Low crop health")
+        if _is_true(getattr(row, "flag_poor_drainage", False)):
+            flags.append("Poor drainage")
+        if _is_true(getattr(row, "flag_low_organic_matter", False)):
+            flags.append("Low OM")
+        if _is_true(getattr(row, "flag_low_soil_health", False)):
+            flags.append("Low Soil Health Score")
+        records.append(
+            {
+                "grower_name": str(row.grower_name),
+                "field_id": str(row.field_id),
+                "mixed_field_score": _none_if_nan(row.mixed_field_score),
+                "soil_mix_score": _none_if_nan(row.soil_mix_score),
+                "crop_health_mix_score": (
+                    None if partial or pd.isna(crop_mix) else _none_if_nan(crop_mix)
+                ),
+                "sampling_design_detail": str(row.sampling_design_detail),
+                "sampling_zones": int(row.sampling_zones) if pd.notna(row.sampling_zones) else None,
+                "sampling_evidence": (
+                    "Partial — soil only; NDVI unavailable."
+                    if partial
+                    else str(row.sampling_evidence)
+                ),
+                "sampling_priority": str(row.sampling_priority),
+                "watch_flags": ", ".join(flags) if flags else "None",
+                "watch_flag_count": int(row.watch_flag_count) if pd.notna(row.watch_flag_count) else 0,
+            }
+        )
+    return records
+
+
+def _scope_spray(data: Any, fields_scope: pd.DataFrame, year: Any) -> pd.DataFrame:
+    spray = getattr(data, "spray_monthly", None)
+    if spray is None or spray.empty:
+        return pd.DataFrame()
+    slugs = set(fields_scope["grower"].astype(str))
+    sub = spray[spray["grower"].astype(str).isin(slugs)].copy()
+    if year not in (None, "", "all"):
+        try:
+            sub = sub[sub["year"].astype(int) == int(year)].copy()
+        except (TypeError, ValueError):
+            pass
+    return sub
+
+
+def build_spray_insight(data: Any, fields_scope: pd.DataFrame, year: Any) -> dict[str, Any]:
+    spray = _scope_spray(data, fields_scope, year)
+    label = _segment_label(data, year)
+    watch = fields_scope[
+        pd.to_numeric(fields_scope["watch_flag_count"], errors="coerce").fillna(0) > 0
+    ]
+    if spray.empty:
+        return {
+            "stats": [
+                ("Spray window", "No data"),
+                ("Best month", "—"),
+                ("Watchlist fields", f"{len(watch)} of {len(fields_scope)}"),
+            ],
+            "text": "No spray-day weather data are available for the selected fields.",
+        }
+    season_by_farm_year = spray.groupby(["grower", "farm", "year"], as_index=False)["spray_days"].sum()
+    grower_means = (
+        season_by_farm_year.groupby("grower", as_index=False)["spray_days"].mean()
+        .sort_values("spray_days", ascending=False)
+    )
+    month_means = spray.groupby(["grower", "month"], as_index=False)["spray_days"].mean()
+    best_row = month_means.loc[month_means["spray_days"].idxmax()]
+    month_names = {4: "April", 5: "May", 6: "June", 7: "July", 8: "August", 9: "September", 10: "October"}
+    best_label = f"{month_names.get(int(best_row['month']), int(best_row['month']))} ({best_row['spray_days']:.1f}/mo)"
+    scope_mean = float(season_by_farm_year["spray_days"].mean())
+    top_grower = str(grower_means.iloc[0]["grower"])
+    top_days = float(grower_means.iloc[0]["spray_days"])
+    least_grower = str(grower_means.iloc[-1]["grower"])
+    least_days = float(grower_means.iloc[-1]["spray_days"])
+    watch_by_grower = watch.groupby("grower").size() if not watch.empty else pd.Series(dtype=int)
+    most_watch_slug = str(watch_by_grower.idxmax()) if not watch_by_grower.empty else ""
+    most_watch_count = int(watch_by_grower.max()) if not watch_by_grower.empty else 0
+    stats = [
+        ("Mean suitable days", f"{scope_mean:.1f} / season"),
+        ("Widest window", f"{data.grower_short(data.grower_display(top_grower))} {top_days:.1f}"),
+        ("Watchlist fields", f"{len(watch)} of {len(fields_scope)}"),
+    ]
+    if len(grower_means) > 1 and most_watch_slug:
+        comparison = (
+            f"{data.grower_display(top_grower)} averages the most weather-suitable spray "
+            f"days ({top_days:.1f}) followed by "
+            f"{data.grower_display(least_grower)} at {least_days:.1f}; "
+            f"{data.grower_display(most_watch_slug)} carries the most watchlist fields "
+            f"({most_watch_count} of {len(fields_scope[fields_scope['grower'] == most_watch_slug])})."
+        )
+    else:
+        comparison = (
+            f"Fields in scope average {scope_mean:.1f} weather-suitable spray days per "
+            f"Apr–Oct season with {len(watch)} watchlist fields."
+        )
+    text = (
+        f"{label} ({min(data.years)}–{max(data.years)} baseline): {comparison} "
+        f"The best month is {best_label}. These are farm-average, gridded-weather screening "
+        "counts at field centroids, not field trafficability or product-label windows; "
+        "comparing suitable days with stressed/watchlist fields is screening, not causal."
+    )
+    return {"stats": stats, "text": text}
+
+
+def build_spray_figure(data: Any, fields_scope: pd.DataFrame, year: Any) -> go.Figure:
+    spray = _scope_spray(data, fields_scope, year)
+    if spray.empty:
+        return _empty_figure("No spray-day weather data for the selected fields")
+    present = [g for g in data.grower_order if g in set(spray["grower"].astype(str))]
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        vertical_spacing=0.20,
+        row_heights=[0.56, 0.44],
+        subplot_titles=[
+            "Monthly weather-suitable spray days (Apr–Oct, farm-average weather)",
+            "Watchlist / stressed fields by check-in flag",
+        ],
+    )
+    month_names = {4: "Apr", 5: "May", 6: "Jun", 7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct"}
+    months = [4, 5, 6, 7, 8, 9, 10]
+    for slug in present:
+        sub = spray[spray["grower"].astype(str) == slug]
+        by_month = sub.groupby("month", as_index=False).agg(
+            spray_days=("spray_days", "mean"),
+            share=("suitable_share_pct", "mean"),
+            total_days=("total_days", "mean"),
+        )
+        by_month = by_month.set_index("month").reindex(months).reset_index()
+        color = grower_color(slug, data.grower_order)
+        name = data.grower_display(slug)
+        fig.add_trace(
+            go.Bar(
+                x=[month_names[m] for m in months],
+                y=by_month["spray_days"],
+                name=name,
+                legendgroup=slug,
+                marker=dict(color=color, line=dict(width=0)),
+                customdata=np.stack(
+                    [by_month["share"].fillna(0), by_month["total_days"].fillna(0)], axis=-1
+                ),
+                hovertemplate=(
+                    f"<b>{name}</b> · %{{x}}<br>"
+                    "Suitable days: %{y:.1f}<br>"
+                    "Share of month: %{customdata[0]:.1f}% of %{customdata[1]:.0f} days<extra></extra>"
+                ),
+            ),
+            row=1,
+            col=1,
+        )
+    flag_defs = [
+        ("flag_low_crop_health", "Low crop health (NDVI)", "#9e3d2c"),
+        ("flag_poor_drainage", "Poor drainage", "#2c6e8f"),
+        ("flag_low_organic_matter", "Low organic matter", "#c58b2b"),
+        ("flag_low_soil_health", "Low Soil Health Score", "#7b5b8f"),
+    ]
+    grower_labels = [data.grower_short(data.grower_display(slug)) for slug in present]
+    for key, label, color in flag_defs:
+        counts = []
+        for slug in present:
+            sub = fields_scope[fields_scope["grower"].astype(str) == slug]
+            counts.append(int(sub[key].map(_is_true).sum()) if key in sub.columns else 0)
+        fig.add_trace(
+            go.Bar(
+                y=grower_labels,
+                x=counts,
+                orientation="h",
+                name=label,
+                legendgroup="flags",
+                showlegend=True,
+                marker=dict(color=color, line=dict(width=0)),
+                hovertemplate=f"<b>%{{y}}</b><br>{label}: %{{x}} fields<extra></extra>",
+            ),
+            row=2,
+            col=1,
+        )
+    total_watch = int(
+        (pd.to_numeric(fields_scope["watch_flag_count"], errors="coerce").fillna(0) > 0).sum()
+    )
+    fig.add_annotation(
+        x=1.0,
+        y=0.02,
+        xref="paper",
+        yref="paper",
+        xanchor="right",
+        yanchor="bottom",
+        text=f"{total_watch} of {len(fields_scope)} fields on the watchlist (flags can overlap)",
+        showarrow=False,
+        font=dict(size=9.5, color=MUTED, family=PLOT_FONT),
+    )
+    _apply_base_layout(
+        fig,
+        height=590,
+        margin=dict(l=78, r=28, t=66, b=46),
+    )
+    fig.update_layout(barmode="stack", legend=dict(orientation="h", y=1.06, x=0.0, xanchor="left", font=dict(size=9.8)))
+    _style_cartesian(fig)
+    fig.update_yaxes(title_text="Suitable days", row=1, col=1, rangemode="tozero")
+    fig.update_xaxes(title_text="Apr–Oct month", row=1, col=1)
+    fig.update_xaxes(title_text="Fields with flag", row=2, col=1, rangemode="tozero")
+    fig.update_yaxes(autorange="reversed", row=2, col=1)
     return fig
 
 

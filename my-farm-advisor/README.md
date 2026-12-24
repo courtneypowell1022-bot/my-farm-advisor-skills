@@ -287,11 +287,15 @@ The umbrella entrypoint is [`SKILL.md`](SKILL.md). From there, the skill routes 
 
 The reusable [`row-crop-intelligence`](dashboard/row-crop-intelligence/GUIDE.md) skill builds
 and serves a Dash + Plotly dashboard covering every field a grower manages. It joins cached
-field boundaries, SSURGO soil, NASA POWER growing-season weather, CDL 2019–2023 rotation
-history and real Sentinel-2 NDVI where available, writes analysis-ready tables and a
-provenance manifest to the runtime, then serves KPIs, exploratory charts, a shared-scale
-field map, climate analysis, a Soil Health Score/crop-diversity view, a field explorer and
-decision-support text.
+field boundaries, SSURGO soil/map-unit components, NASA POWER growing-season weather, CDL
+2019–2023 rotation history and real Sentinel-2 NDVI where available, writes analysis-ready
+tables and a provenance manifest to the runtime, then serves KPIs, exploratory charts, a
+shared-scale field map, climate analysis, a Soil Health Score/crop-diversity view, a
+mixed-field sampling score and zone-vs-simple sampling plan, monthly weather-suitable spray
+days compared with stressed fields, in-app and printable grower check-ins, a field
+explorer and decision-support text. Fixed formulas, thresholds (score ≥60 zone sampling,
+spray-day weather limits, check-in flags), coverage and limitations are documented in the
+skill `GUIDE.md` and manifest; NDVI stays partial and is never imputed.
 
 From the repository root:
 

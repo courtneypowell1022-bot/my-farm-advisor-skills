@@ -71,7 +71,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--host", default="127.0.0.1", help="Dash bind host (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8050, help="Dash port (default 8050)")
     parser.add_argument("--debug", action="store_true", help="Enable Dash debug mode")
-    parser.add_argument("--version", action="version", version="row-crop-intelligence 1.0.0")
+    parser.add_argument("--version", action="version", version="row-crop-intelligence 1.1.0")
     return parser.parse_args(argv)
 
 

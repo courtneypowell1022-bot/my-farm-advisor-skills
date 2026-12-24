@@ -220,3 +220,25 @@ body {
   text-align: center;
 }
 .footer strong { color: #395443; }
+
+/* Responsive overrides live last so they win over base rules in this file. */
+@media (max-width: 1180px) {
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filter-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .filter-note { grid-column: 1 / -1; }
+  .hero-inner { flex-direction: column; align-items: flex-start; gap: 22px; }
+}
+@media (max-width: 860px) {
+  .nav-links { display: none; }
+  .container { padding: 18px 16px 40px; }
+  .topbar { padding: 0 16px; }
+  .hero { padding: 28px 16px 26px; }
+  .hero-meta { gap: 14px; }
+}
+@media (max-width: 560px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-bar { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .filter-bar > * { min-width: 0; }
+  .filter-note { width: 100%; }
+  .hero-meta > div { min-width: 88px; }
+}

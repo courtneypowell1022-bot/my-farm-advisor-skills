@@ -27,15 +27,22 @@ from dashboard_charts import (
     build_map_insight,
     build_ndvi_figure,
     build_ndvi_insight,
+    build_sampling_figure,
+    build_sampling_insight,
+    build_sampling_records,
     build_soil_component_figure,
     build_soil_scatter_figure,
+    build_spray_figure,
+    build_spray_insight,
     build_table_records,
     compute_kpis,
     grower_short as format_grower_short,
 )
+from dashboard_checkin import build_checkin_payloads
 from dashboard_components import (
     action_list,
     caveat_items,
+    checkin_pages,
     climate_insight_card,
     climate_methods,
     code_block,
@@ -43,17 +50,22 @@ from dashboard_components import (
     kpi_grid,
     mini_stat_grid,
     ndvi_insight_card,
+    sampling_formula_card,
+    sampling_insight_card,
     section_header,
     soil_detail_card,
     soil_explainer_card,
     soil_formula_card,
     source_cards,
+    spray_methods_card,
 )
 
 REQUIRED_ARTIFACTS = {
     "field_summary.csv": "fields",
+    "field_sampling.csv": "field_sampling",
     "soil_health.csv": "soil",
     "weather_field_year.csv": "weather",
+    "spray_days_monthly.csv": "spray_monthly",
     "crop_mix.csv": "crop_mix",
     "ndvi_year.csv": "ndvi_year",
     "ndvi_timeseries.csv": "ndvi_timeseries",
@@ -65,8 +77,10 @@ class DashboardData:
     artifact_dir: Path
     manifest: dict[str, Any]
     fields: pd.DataFrame
+    field_sampling: pd.DataFrame
     soil: pd.DataFrame
     weather: pd.DataFrame
+    spray_monthly: pd.DataFrame
     crop_mix: pd.DataFrame
     ndvi_year: pd.DataFrame
     ndvi_timeseries: pd.DataFrame
@@ -193,6 +207,62 @@ def _table_columns() -> list[dict[str, Any]]:
     ]
 
 
+def _sampling_table_columns() -> list[dict[str, Any]]:
+    return [
+        {"name": "Grower", "id": "grower_name"},
+        {"name": "Field", "id": "field_id"},
+        {"name": "Mixed score", "id": "mixed_field_score", "type": "numeric", "format": {"specifier": ".1f"}},
+        {"name": "Soil mix", "id": "soil_mix_score", "type": "numeric", "format": {"specifier": ".1f"}},
+        {"name": "Crop-health mix", "id": "crop_health_mix_score", "type": "numeric", "format": {"specifier": ".1f"}},
+        {"name": "Sampling design", "id": "sampling_design_detail"},
+        {"name": "Zones", "id": "sampling_zones", "type": "numeric", "format": {"specifier": "d"}},
+        {"name": "Evidence / NDVI status", "id": "sampling_evidence"},
+        {"name": "Sampling priority", "id": "sampling_priority"},
+        {"name": "Watch flags", "id": "watch_flags"},
+        {"name": "Flag count", "id": "watch_flag_count", "type": "numeric", "format": {"specifier": "d"}},
+    ]
+
+
+def _sampling_table_conditional() -> list[dict[str, Any]]:
+    return [
+        {
+            "if": {
+                "filter_query": "{sampling_priority} = High",
+                "column_id": "sampling_priority",
+            },
+            "backgroundColor": "#fbeee9",
+            "color": "#8d3a27",
+            "fontWeight": "700",
+        },
+        {
+            "if": {
+                "filter_query": "{sampling_priority} = Medium",
+                "column_id": "sampling_priority",
+            },
+            "backgroundColor": "#fbf2dc",
+            "color": "#7b5510",
+            "fontWeight": "600",
+        },
+        {
+            "if": {
+                "filter_query": "{sampling_design_detail} contains Zone",
+                "column_id": "sampling_design_detail",
+            },
+            "backgroundColor": "#e7f2e7",
+            "color": "#245b3c",
+            "fontWeight": "600",
+        },
+        {
+            "if": {
+                "filter_query": "{sampling_evidence} contains Partial",
+                "column_id": "sampling_evidence",
+            },
+            "backgroundColor": "#fbf2dc",
+            "color": "#7b5510",
+        },
+    ]
+
+
 def _layout(data: DashboardData) -> html.Div:
     manifest = data.manifest
     scope = manifest["scope"]
@@ -242,7 +312,7 @@ def _layout(data: DashboardData) -> html.Div:
         "dominant_soil": str(lowest0["dominant_soil"]),
         "latest_cdl_crop": str(lowest0["latest_cdl_crop"]),
     }
-    default_map_metric = "soil_health_score"
+    default_map_metric = "mixed_field_score"
 
     return html.Div(
         [
@@ -260,9 +330,12 @@ def _layout(data: DashboardData) -> html.Div:
                         [
                             html.A("Overview", href="#overview"),
                             html.A("Soil", href="#soil"),
+                            html.A("Sampling", href="#sampling"),
                             html.A("Field map", href="#map"),
                             html.A("Climate", href="#climate"),
+                            html.A("Spray", href="#spray"),
                             html.A("Crop health", href="#ndvi"),
+                            html.A("Check-in", href="#checkin"),
                             html.A("Explorer", href="#explorer"),
                             html.A("Methods", href="#methods"),
                         ],
@@ -499,11 +572,143 @@ def _layout(data: DashboardData) -> html.Div:
                     html.Section(
                         [
                             section_header(
+                                "Sampling plan · mixed-field score",
+                                "Zone sampling or one simple composite sample",
+                                "A fixed absolute mixed-field score combines soil property contrast, "
+                                "soil-type diversity and—where real Sentinel-2 NDVI exists—within-field "
+                                "crop-health spread. Score ≥60 means zone sampling (2–3 zones); below "
+                                "60 means one simple composite sample. Fields without NDVI are "
+                                "soil-only partial scores and never imputed.",
+                            ),
+                            html.Div(
+                                [
+                                    html.Div(
+                                        [
+                                            html.H3("Mixed-field sampling score by field", className="card-heading"),
+                                            html.P(
+                                                "Stacked bars sum to the mixed-field score: soil-mix "
+                                                "contribution (60% weight) plus crop-health mix "
+                                                "contribution (40% weight, NDVI fields only). Striped amber "
+                                                "bars are partial soil-only scores. Dashed lines mark the "
+                                                "fixed 60 split and 80 three-zone mark.",
+                                                className="card-kicker",
+                                            ),
+                                            _graph(
+                                                id="sampling-figure",
+                                                figure=build_sampling_figure(data, fields0),
+                                                config={"displayModeBar": False, "responsive": True},
+                                            ),
+                                            html.P(
+                                                "Sampling design is separate from sampling urgency: "
+                                                "the score sets zone vs. simple design; check-in flags set "
+                                                "High/Medium/Routine priority. Hover any bar for components, "
+                                                "design, evidence and watch flags.",
+                                                className="chart-caption",
+                                            ),
+                                        ],
+                                        className="card flush",
+                                    ),
+                                    sampling_insight_card(),
+                                ],
+                                className="chart-grid wide-left",
+                            ),
+                            html.Div(
+                                [
+                                    sampling_formula_card(manifest),
+                                    html.Div(
+                                        [
+                                            html.H3("What the score components mean", className="card-heading"),
+                                            html.P(
+                                                "The soil mix is dominated by how much AWC, organic "
+                                                "matter, clay and drainage vary across SSURGO map-unit "
+                                                "components, plus area-weighted soil-type diversity using "
+                                                "inverse Simpson effective map units so raw map-unit "
+                                                "count is not the driver. Crop-health mix uses the median "
+                                                "within-field p90 − p10 NDVI spread across all real "
+                                                "scenes. Partial fields rely on soil only and are "
+                                                "labelled accordingly.",
+                                                className="card-kicker",
+                                            ),
+                                            html.Div(
+                                                [
+                                                    html.Span("Fixed bands, not per-grower quantiles", className="tag"),
+                                                    html.Span("60% soil mix + 40% crop health where NDVI exists", className="tag"),
+                                                    html.Span("Missing NDVI = unavailable, not healthy/low", className="tag"),
+                                                    html.Span("Higher score → more zone sampling", className="tag"),
+                                                ],
+                                                className="tag-row",
+                                            ),
+                                            html.P(
+                                                "Use the table below as the sampling audit trail. A high "
+                                                "score means within-field variability is large enough to "
+                                                "justify 2–3 zone samples instead of one composite; it "
+                                                "does not by itself rank urgency.",
+                                                className="insight-line",
+                                            ),
+                                        ],
+                                        className="card",
+                                    ),
+                                ],
+                                className="chart-grid two-col",
+                            ),
+                            html.Div(
+                                dash_table.DataTable(
+                                    id="sampling-table",
+                                    columns=_sampling_table_columns(),
+                                    data=build_sampling_records(fields0),
+                                    sort_action="native",
+                                    filter_action="native",
+                                    page_size=12,
+                                    style_table={"overflowX": "auto", "minWidth": "100%"},
+                                    style_header={
+                                        "backgroundColor": "#edf4ec",
+                                        "color": "#2b4a37",
+                                        "fontWeight": "700",
+                                        "fontSize": "11px",
+                                        "border": "1px solid #dbe3da",
+                                        "textAlign": "left",
+                                        "whiteSpace": "normal",
+                                        "height": "auto",
+                                    },
+                                    style_cell={
+                                        "fontFamily": "Inter, -apple-system, 'Segoe UI', sans-serif",
+                                        "fontSize": "11.5px",
+                                        "color": "#263c2f",
+                                        "padding": "7px 9px",
+                                        "border": "1px solid #e3eae1",
+                                        "textAlign": "left",
+                                        "minWidth": "86px",
+                                        "width": "110px",
+                                        "maxWidth": "240px",
+                                        "overflow": "hidden",
+                                        "textOverflow": "ellipsis",
+                                    },
+                                    style_cell_conditional=[
+                                        {"if": {"column_id": "field_id"}, "minWidth": "78px", "fontWeight": "700"},
+                                        {"if": {"column_id": "sampling_design_detail"}, "minWidth": "210px"},
+                                        {"if": {"column_id": "sampling_evidence"}, "minWidth": "195px"},
+                                        {"if": {"column_id": "watch_flags"}, "minWidth": "190px"},
+                                    ],
+                                    style_data_conditional=_sampling_table_conditional(),
+                                    style_filter={"backgroundColor": "#f4f8f3", "fontSize": "11px"},
+                                    style_data={"whiteSpace": "normal", "height": "auto"},
+                                ),
+                                className="card flush",
+                            ),
+                        ],
+                        id="sampling",
+                        className="section",
+                    ),
+                    html.Section(
+                        [
+                            section_header(
                                 "Geospatial map",
                                 "Where the fields are and which ones stand out",
                                 "Field boundaries are drawn directly from the cached WGS84 boundary "
-                                "layer on an Albers USA equal-area view. Each grower gets its own "
-                                "panel, and all panels share one color scale and legend.",
+                                "layer on an Albers USA equal-area view. The default metric colors "
+                                "fields by mixed-field sampling score; centroid markers and the legend "
+                                "show sampling design (zone vs. simple composite). Each grower gets "
+                                "its own panel, and all panels share one color scale and legend.",
                                 html.Div(
                                     [
                                         html.Label("Map metric", htmlFor="map-metric"),
@@ -541,8 +746,11 @@ def _layout(data: DashboardData) -> html.Div:
                                         "projected view, with each grower panel zoomed to its field "
                                         "cluster so field shapes and labels stay legible; county and "
                                         "state context is in the hover. The shared colorbar sits at the right; "
-                                        "the same color ramp applies to every grower panel. Hover any "
-                                        "field for county, acres, soil, rotation and climate context.",
+                                        "the same color ramp applies to every grower panel. On the mixed-field "
+                                        "score view, circle markers are zone-sampling fields and square markers "
+                                        "are simple-composite fields; hover any field for sampling design, "
+                                        "partial-NDVI status, priority, county, acres, soil, rotation and "
+                                        "climate context.",
                                         className="chart-caption",
                                     ),
                                 ]
@@ -615,6 +823,54 @@ def _layout(data: DashboardData) -> html.Div:
                     html.Section(
                         [
                             section_header(
+                                "Spray window · gridded weather screen",
+                                "Monthly weather-suitable spray days compared with stressed fields",
+                                "Daily wind, precipitation, mean temperature and relative humidity are "
+                                "averaged across each farm's fields, then fixed thresholds are applied "
+                                "to each farm-day and counted by Apr–Oct month. The lower panel stacks "
+                                "watchlist/stressed field flags by grower for comparison; weather is "
+                                "gridded at field centroids, so this is farm/operation-level screening, "
+                                "not field trafficability and not causal.",
+                            ),
+                            html.Div(
+                                [
+                                    html.Div(
+                                        [
+                                            html.H3("Weather-suitable spray days by month", className="card-heading"),
+                                            html.P(
+                                                "Top: mean suitable spray days per farm-year-month by grower "
+                                                "(selected weather year or 5-year mean). Bottom: watchlist "
+                                                "fields by check-in flag per grower. Thresholds: wind ≤4.5 m/s, "
+                                                "precipitation ≤0.2 mm, mean temperature 5–30°C, RH ≤90%.",
+                                                className="card-kicker",
+                                            ),
+                                            _graph(
+                                                id="spray-figure",
+                                                figure=build_spray_figure(data, fields0, year0),
+                                                config={"displayModeBar": False, "responsive": True},
+                                            ),
+                                            html.P(
+                                                "Farm-day counts use the average of the farm's field-centroid "
+                                                "gridded weather, so farms with many contiguous fields do not "
+                                                "gain extra days from field count. Stressed-field comparison is "
+                                                "screening only: a short spray window can coincide with more "
+                                                "watch flags, but this does not establish cause.",
+                                                className="chart-caption",
+                                            ),
+                                        ],
+                                        className="card flush",
+                                    ),
+                                    spray_methods_card(manifest),
+                                ],
+                                className="chart-grid wide-left",
+                            ),
+                        ],
+                        id="spray",
+                        className="section",
+                    ),
+                    html.Section(
+                        [
+                            section_header(
                                 "Crop health · Sentinel-2 NDVI",
                                 "Peak seasonal NDVI where real imagery exists",
                                 f"Only {coverage['fields_with_ndvi']} of {scope['field_count']} fields "
@@ -652,6 +908,32 @@ def _layout(data: DashboardData) -> html.Div:
                             ),
                         ],
                         id="ndvi",
+                        className="section",
+                    ),
+                    html.Section(
+                        [
+                            section_header(
+                                "Grower check-in",
+                                "One-page check-in per grower",
+                                "In-app one-page check-in for the selected grower scope and weather "
+                                "year: watchlist flags with evidence, sampling design and priority, "
+                                "next checks and spray-window context. Standalone printable HTML files "
+                                "are generated per grower in the runtime output directory at build time; "
+                                "missing NDVI is shown as unavailable, never as low or healthy.",
+                            ),
+                            html.Div(
+                                checkin_pages(
+                                    build_checkin_payloads(
+                                        fields0, data.spray_monthly, manifest, year=year0
+                                    ),
+                                    manifest,
+                                    data.artifact_dir,
+                                ),
+                                id="checkin-pages",
+                                className="checkin-stack",
+                            ),
+                        ],
+                        id="checkin",
                         className="section",
                     ),
                     html.Section(
@@ -747,7 +1029,10 @@ def _layout(data: DashboardData) -> html.Div:
                                         f"Soil coverage {coverage['fields_with_soil']}/{scope['field_count']}, "
                                         f"weather coverage {coverage['fields_with_weather']}/{scope['field_count']}, "
                                         f"rotation coverage {coverage['fields_with_crop_rotation']}/{scope['field_count']}, "
-                                        f"NDVI coverage {coverage['fields_with_ndvi']}/{scope['field_count']}.",
+                                        f"NDVI coverage {coverage['fields_with_ndvi']}/{scope['field_count']}, "
+                                        f"sampling-score coverage {coverage.get('fields_with_sampling_score', scope['field_count'])}/{scope['field_count']} "
+                                        f"({coverage.get('partial_soil_only_fields', 0)} soil-only partial), "
+                                        f"spray-day coverage {coverage.get('fields_with_spray_days', 0)} farm(s).",
                                         className="card-kicker",
                                     ),
                                     html.Div(source_cards(manifest, scope["label"]), className="source-grid"),
@@ -815,7 +1100,7 @@ def _layout(data: DashboardData) -> html.Div:
             html.Footer(
                 [
                     html.Strong("Row Crop Intelligence Dashboard"),
-                    f" · {manifest.get('skill', 'row-crop-intelligence')} v{manifest.get('version', '1.0.0')}"
+                    f" · {manifest.get('skill', 'row-crop-intelligence')} v{manifest.get('version', '1.1.0')}"
                     f" · scope {scope['slug']} · built {generated}. ",
                     "Public data: USDA SSURGO & CDL, NASA POWER, Sentinel-2. "
                     "Screening and decision support only—verify with field sampling and local expertise.",
@@ -844,6 +1129,16 @@ def create_app(artifact_dir: str | Path) -> Dash:
     )
     app.layout = _layout(data)
 
+    @app.server.route("/printable-checkin/<grower>")
+    def printable_checkin(grower: str):
+        from flask import Response, abort
+
+        safe = "".join(ch for ch in str(grower) if ch.isalnum() or ch in "-_")
+        target = data.artifact_dir / "checkins" / f"{safe}_checkin.html"
+        if not target.exists():
+            abort(404)
+        return Response(target.read_text(encoding="utf-8"), mimetype="text/html")
+
     @app.callback(
         Output("kpi-grid", "children"),
         Output("scope-note", "children"),
@@ -855,14 +1150,24 @@ def create_app(artifact_dir: str | Path) -> Dash:
         Output("soil-detail", "children"),
         Output("crop-mix-figure", "figure"),
         Output("crop-mix-figure", "style"),
+        Output("sampling-figure", "figure"),
+        Output("sampling-figure", "style"),
+        Output("sampling-stats", "children"),
+        Output("sampling-insight", "children"),
+        Output("sampling-table", "data"),
         Output("climate-trend-figure", "figure"),
         Output("climate-snapshot-figure", "figure"),
         Output("climate-stats", "children"),
         Output("climate-insight", "children"),
+        Output("spray-figure", "figure"),
+        Output("spray-figure", "style"),
+        Output("spray-stats", "children"),
+        Output("spray-insight", "children"),
         Output("ndvi-figure", "figure"),
         Output("ndvi-figure", "style"),
         Output("ndvi-stats", "children"),
         Output("ndvi-insight", "children"),
+        Output("checkin-pages", "children"),
         Output("field-table", "data"),
         Input("scope-grower", "value"),
         Input("scope-year", "value"),
@@ -894,7 +1199,18 @@ def create_app(artifact_dir: str | Path) -> Dash:
         }
         soil_figure = build_soil_component_figure(data, fields_scope)
         crop_figure = build_crop_mix_figure(data, fields_scope)
+        sampling_figure = build_sampling_figure(data, fields_scope)
+        sampling = build_sampling_insight(data, fields_scope)
+        spray_figure = build_spray_figure(data, fields_scope, year)
+        spray = build_spray_insight(data, fields_scope, year)
         ndvi_figure = build_ndvi_figure(data, fields_scope)
+        checkins = checkin_pages(
+            build_checkin_payloads(
+                fields_scope, data.spray_monthly, data.manifest, year=year
+            ),
+            data.manifest,
+            data.artifact_dir,
+        )
         return (
             kpi_grid(cards),
             note,
@@ -906,14 +1222,24 @@ def create_app(artifact_dir: str | Path) -> Dash:
             soil_detail_card(lowest_dict, data.grower_display(str(lowest["grower"]))),
             crop_figure,
             _graph_style(crop_figure),
+            sampling_figure,
+            _graph_style(sampling_figure),
+            mini_stat_grid(sampling["stats"]),
+            sampling["text"],
+            build_sampling_records(fields_scope),
             build_climate_trend_figure(data, fields_scope, year),
             build_climate_snapshot_figure(data, fields_scope, year),
             mini_stat_grid(climate["stats"]),
             climate["text"],
+            spray_figure,
+            _graph_style(spray_figure),
+            mini_stat_grid(spray["stats"]),
+            spray["text"],
             ndvi_figure,
             _graph_style(ndvi_figure),
             mini_stat_grid(ndvi["stats"]),
             ndvi["text"],
+            checkins,
             build_table_records(fields_scope),
         )
 

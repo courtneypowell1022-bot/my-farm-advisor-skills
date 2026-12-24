@@ -44,9 +44,14 @@ and browser/server errors all need to pass.
 - Never modify anything under `growers/`; read raw layers and write only to
   `derived/dashboards/row-crop-intelligence/<scope>/latest/`.
 - Never synthesize NDVI values for fields without Sentinel-2 scenes.
-- Keep soil thresholds, weights, GDD settings and season dates in
+- Keep soil thresholds, weights, GDD settings, season dates, sampling score
+  bands/split, spray-day thresholds and check-in thresholds in
   `dashboard_data.py` and mirror them in the manifest; do not hide them in
-  chart code.
+  chart or check-in code.
+- New runtime layers (per-field `soil/ssurgo_soil_types.geojson`, full SSURGO
+  component tables, and daily `T2M`/`RH2M`/`WS10M` weather columns) must be
+  validated and hashed; keep check-in payload logic in `dashboard_checkin.py`
+  so the app and printable HTML share one source of truth.
 - Every changed metric needs its formula/caveat updated in both `GUIDE.md` and
   the dashboard methods section.
 - Use the runtime virtualenv; system Python does not have the geospatial stack.
