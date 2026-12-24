@@ -100,7 +100,10 @@ with two counties represented per grower. Field sizes range from 456.6 to 956.9 
   `ndvi_timeseries.csv`, `boundaries.geojson`, `manifest.json` and printable
   `checkins/<grower>_checkin.html` files. The manifest contains input hashes (including
   per-field soil GeoJSON, full SSURGO and weather), years, formulas/thresholds, coverage
-  counts, key metrics, output rows and caveats.
+  counts, key metrics, output rows and caveats. `--export-html` additionally writes a
+  self-contained static copy (`static/index.html` and
+  `static/row-crop-intelligence-dashboard.html`) plus printable check-ins under
+  `static/checkins/`; this generated HTML stays in the runtime root, not the repository.
 
 ---
 
@@ -123,6 +126,8 @@ SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
 "$PY" "$SKILL" --grower all --check-inputs
 "$PY" "$SKILL" --grower all --build
 "$PY" "$SKILL" --grower all --serve --port 8050
+# optional static export for offline use or static hosting (for example GitHub Pages)
+"$PY" "$SKILL" --grower all --export-html
 ```
 
 ### Layout and user controls
@@ -404,6 +409,7 @@ SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
 "$PY" "$SKILL" --grower all --check-inputs
 "$PY" "$SKILL" --grower all --build
 "$PY" "$SKILL" --grower all --serve --port 8050
+"$PY" "$SKILL" --grower all --export-html
 ```
 
 For a single grower, replace `--grower all` with `--grower ia-grower-01` (or any runtime
@@ -439,6 +445,12 @@ for multiple growers. The repository root README lists dependencies and commands
   partial soil-only; changing the year to 2023 updated spray-day context. The page was also
   checked at 390×844 mobile width with no horizontal overflow after the responsive CSS order
   fix.
+- The static export was opened directly from `file://` in headless Chromium at 1440×950
+  and 390×844 with no console/page errors, failed requests or horizontal overflow: 9 Plotly
+  charts, 30 sampling and 30 field rows, sorted/searchable tables, grower/year filters,
+  map metric switching, check-in pages and printable check-in links (served as embedded
+  blob pages) all worked offline. The export command is documented in the skill GUIDE and
+  root README.
 - Repository validation (`bash scripts/validate.sh`) and the commit-scope guard
   (`scripts/check-commit-scope.sh --range mine/main..HEAD`) are run before submission; see
   the final submission note for their latest results.

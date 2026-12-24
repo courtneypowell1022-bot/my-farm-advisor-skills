@@ -6,6 +6,7 @@ Examples:
   python row_crop_dashboard.py --grower all --build
   python row_crop_dashboard.py --grower all --serve --port 8050
   python row_crop_dashboard.py --grower ia-grower-01 --build --serve
+  python row_crop_dashboard.py --grower all --export-html
 """
 
 from __future__ import annotations
@@ -68,6 +69,19 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Launch the Dash dashboard from the built runtime artifacts.",
     )
+    parser.add_argument(
+        "--export-html",
+        action="store_true",
+        help=(
+            "Export a self-contained static HTML dashboard (plus printable check-ins) "
+            "from the built runtime artifacts, for opening offline or hosting statically."
+        ),
+    )
+    parser.add_argument(
+        "--static-dir",
+        default=None,
+        help="Optional output directory for --export-html (default: <artifacts>/static).",
+    )
     parser.add_argument("--host", default="127.0.0.1", help="Dash bind host (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8050, help="Dash port (default 8050)")
     parser.add_argument("--debug", action="store_true", help="Enable Dash debug mode")
@@ -77,9 +91,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    if not (args.check_inputs or args.build or args.serve):
+    if not (args.check_inputs or args.build or args.serve or args.export_html):
         print(
-            "Nothing to do: pass --build, --serve, or --check-inputs "
+            "Nothing to do: pass --build, --serve, --export-html, or --check-inputs "
             "(for example --grower all --build).",
             file=sys.stderr,
         )
@@ -112,6 +126,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"({coverage['ndvi_scene_files']} scene files)"
             )
             print(f"  Output: {out}")
+            if not args.serve and not args.export_html:
+                return 0
+
+        if args.export_html:
+            if out is None:
+                _, scope_slug = resolve_growers(root, args.grower)
+                out = output_dir(root, scope_slug)
+            if not (out / "manifest.json").exists():
+                raise DataError(
+                    f"no built dashboard artifacts at {out}; run with --build first"
+                )
+            from dashboard_static import export_static_dashboard
+
+            index_path = export_static_dashboard(out, args.static_dir or (out / "static"))
+            print(f"Exported static dashboard: {index_path}")
+            print(f"  Standalone file: {index_path.parent / 'row-crop-intelligence-dashboard.html'}")
             if not args.serve:
                 return 0
 

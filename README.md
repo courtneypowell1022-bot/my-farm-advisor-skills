@@ -595,7 +595,8 @@ check-ins and the provenance manifest go to
 `weather_field_year.csv`, `crop_mix.csv`, `ndvi_year.csv`, `ndvi_timeseries.csv`,
 `boundaries.geojson`, `manifest.json` and one standalone printable
 `checkins/<grower>_checkin.html` per grower; raw inputs under `growers/` are only read,
-never modified or committed.
+never modified or committed. `--export-html` also writes a self-contained static website
+copy (`static/index.html`) that opens offline or can be hosted on GitHub Pages.
 
 **Dashboard sections:** grower/year filter bar and KPI cards; generated findings and
 recommended actions; soil component ranking, organic-matter vs. CEC scatter, formula and

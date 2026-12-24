@@ -99,6 +99,9 @@ SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
 "$PY" "$SKILL" --grower all --serve --host 127.0.0.1 --port 8050
 # or build and serve in one command
 "$PY" "$SKILL" --grower all --build --serve --port 8050
+
+# 4. Export a self-contained static HTML dashboard (plus printable check-ins)
+"$PY" "$SKILL" --grower all --export-html
 ```
 
 Open <http://127.0.0.1:8050>. `--grower` is repeatable and accepts
@@ -128,6 +131,10 @@ row-crop-intelligence/<scope-slug>/latest/
 ├── boundaries.geojson      # WGS84 field boundaries + dashboard properties
 ├── checkins/
 │   └── <grower>_checkin.html  # standalone printable one-page check-in per grower
+├── static/                  # written by --export-html (optional)
+│   ├── index.html           # self-contained interactive dashboard (works offline)
+│   ├── row-crop-intelligence-dashboard.html  # same file under a descriptive name
+│   └── checkins/            # printable check-ins copied alongside for links
 └── manifest.json           # scope, years, parameters, coverage, hashes, caveats
 ```
 
@@ -290,6 +297,22 @@ Health Score). Each grower gets an in-app one-page view that follows the shared
 grower/year filters and a standalone printable HTML file
 `checkins/<grower>_checkin.html` rendered at build time (all-year baseline;
 the app also serves it at `/printable-checkin/<grower>`).
+
+## Static HTML export
+
+The Dash app needs a Python server, which GitHub Pages cannot run. For
+sharing, submission or static hosting, `--export-html` renders the same
+dashboard into `static/index.html`:
+
+- one self-contained file with embedded Plotly charts, CSS and data — opens
+  directly in a browser with no server or internet connection;
+- client-side grower/year filters, map metric selector, hover details and
+  sortable/searchable sampling and field tables all work;
+- printable per-grower check-ins are also copied to `static/checkins/`; the
+  print links work in the hosted folder and, because the check-in HTML is
+  embedded in the dashboard, also open from the single HTML file when shared alone;
+- generated HTML stays under `${DATA_PIPELINE_DATA_ROOT}` and is never
+  committed to the skill repository.
 
 ## Dashboard sections
 
