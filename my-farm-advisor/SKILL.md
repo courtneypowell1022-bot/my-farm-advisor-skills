@@ -29,6 +29,7 @@ Use My Farm Advisor as the umbrella skill for agricultural data-science and farm
 Open the subtree index that matches the request:
 
 - [Admin](admin/INDEX.md)
+- [Dashboard](dashboard/INDEX.md)
 - [Data Sources](data-sources/INDEX.md)
 - [EDA](eda/INDEX.md)
 - [Field Management](field-management/INDEX.md)
@@ -40,6 +41,7 @@ Open the subtree index that matches the request:
 
 ## Routing Guidance
 
+- Use **Dashboard** for the reusable grower-level Row Crop Intelligence Dash/Plotly application integrating boundaries, SSURGO soil, NASA POWER weather, CDL rotation and Sentinel-2 NDVI.
 - Use **Field Management** for boundaries, deterministic field sampling, or headlands.
 - Use **Imagery** for Landsat or Sentinel-2 scene acquisition and vegetation products.
 - Use **Soil** for soil/crop-layer data with country-aware routing: US → SSURGO/gNATSGO, Canada →

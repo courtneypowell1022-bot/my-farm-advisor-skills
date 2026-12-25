@@ -500,6 +500,7 @@ geneticist — gets both without us choosing their agent harness for them.
 | Area | Index | Examples of work |
 | --- | --- | --- |
 | Admin | [`admin/INDEX.md`](my-farm-advisor/admin/INDEX.md) | Geoadmin workflows and interactive maps |
+| Dashboard | [`dashboard/INDEX.md`](my-farm-advisor/dashboard/INDEX.md) | Grower-level Row Crop Intelligence Dash/Plotly dashboard |
 | Data sources | [`data-sources/INDEX.md`](my-farm-advisor/data-sources/INDEX.md) | Data rebuilds, deterministic pipeline runs, intelligence reporting |
 | EDA | [`eda/INDEX.md`](my-farm-advisor/eda/INDEX.md) | Exploration, comparisons, correlations, visualization, time series, field-level and field-season EDA |
 | Field management | [`field-management/INDEX.md`](my-farm-advisor/field-management/INDEX.md) | Boundaries, CSB sampling, headlands |
@@ -554,6 +555,119 @@ generated captions.
   gridded NASA POWER and nearly identical across a farm; CDL 2024–2025 is sampled from
   `shared/cdl/rasters/` because the derived tables stop at 2023; only Iowa and Illinois fields
   carry Sentinel NDVI, so Nebraska is out of scope.
+
+#### Row Crop Intelligence Dashboard (Final Project)
+
+**Reusable grower-level dashboard skill:** [`my-farm-advisor/dashboard/row-crop-intelligence/`](my-farm-advisor/dashboard/row-crop-intelligence/GUIDE.md).
+It integrates field boundaries, SSURGO soil, NASA POWER weather, CDL rotation history,
+Sentinel-2 NDVI and field summary metrics into one Dash + Plotly application. Selecting a
+grower includes **all fields on all of that grower's farms**; the demo build covers all
+three growers (30 fields, 17,910.4 acres). Full narrative, interpretation and AI-usage
+notes are in
+[`reports/final-project/SUPPLEMENTARY_DASHBOARD_INFO.md`](reports/final-project/SUPPLEMENTARY_DASHBOARD_INFO.md).
+**Hosted dashboard (GitHub Pages):** <https://courtneypowell1022-bot.github.io/my-farm-advisor-skills/>.
+
+**Dependencies:**
+
+- **Build and Dash server:** use the runtime data-pipeline virtualenv, or install the
+  skill requirements with
+  `pip install -r my-farm-advisor/dashboard/row-crop-intelligence/requirements.txt`.
+  Required Python packages are `dash` (tested 4.5.2), `plotly` (7.2.0), `pandas`, `numpy`,
+  `geopandas` and `rasterio`; the runtime venv also needs the existing data-pipeline
+  dependencies and built runtime layers.
+- **Static HTML dashboard:** only a modern web browser is needed. The exported file embeds
+  Plotly, CSS, data and printable check-ins, so it works offline without Python, a server or
+  an internet connection. The hosted GitHub Pages copy needs only a browser and internet.
+
+**Run the skill and create the dashboard:**
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/home/coder/my-farm-advisor-runtime
+PY="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
+SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
+
+# Validate layers, build runtime tables/map/manifest, then serve the Dash app
+"$PY" "$SKILL" --grower all --check-inputs
+"$PY" "$SKILL" --grower all --build
+"$PY" "$SKILL" --grower all --build --serve --host 127.0.0.1 --port 8050
+
+# Export the self-contained static HTML dashboard (no server needed)
+"$PY" "$SKILL" --grower all --export-html
+
+# All fields for one grower
+"$PY" "$SKILL" --grower ia-grower-01 --check-inputs
+"$PY" "$SKILL" --grower ia-grower-01 --build --serve --port 8051
+"$PY" "$SKILL" --grower ia-grower-01 --export-html
+```
+
+**Where to look in the runtime dataset:** built tables, field-boundary GeoJSON, printable
+check-ins, static exports and the provenance manifest go to
+`${DATA_PIPELINE_DATA_ROOT}/data-pipeline/derived/dashboards/row-crop-intelligence/<scope-slug>/latest/`
+(`all-growers` for multi-grower builds; the grower slug for one grower). The build writes
+`field_summary.csv`, `field_sampling.csv`, `soil_health.csv`, `spray_days_monthly.csv`,
+`weather_field_year.csv`, `crop_mix.csv`, `ndvi_year.csv`, `ndvi_timeseries.csv`,
+`boundaries.geojson`, `manifest.json` and one standalone printable
+`checkins/<grower>_checkin.html` per grower. `--export-html` writes the static site under
+`static/`: `index.html` (hosted/static entry point),
+`row-crop-intelligence-dashboard.html` (same single self-contained file for sharing or
+upload), and `checkins/` (printable check-in copies). Raw inputs under `growers/` are only
+read, never modified or committed.
+
+**Dashboard sections:** grower/year filter bar and KPI cards; generated findings,
+recommended actions and data-derived interpretation & context (geography, climate/coverage
+and drainage–vegetation readings with non-causal caveats); soil component ranking, organic-matter vs. CEC scatter, formula and
+lowest-field detail; crop-mix/rotation chart; **sampling plan** with mixed-field score bars,
+formula and audit table; shared-scale grower field map (defaulting to the mixed-field score,
+with sampling-design markers/legend and Albers USA projection); annual climate trends and
+rainfall-vs-GDD snapshot; **spray-window** monthly weather-suitable days compared with
+stressed/watchlist fields; peak NDVI heatmap with explicit partial-coverage caveat;
+**grower check-in** one-page views plus printable HTML; sortable field explorer; and methods,
+provenance, caveats and re-run instructions. The Soil Health Score is a transparent fixed-band
+0–100 screening index (30% organic matter, 20% pH, 20% CEC, 15% AWC, 15% drainage) and crop
+diversity is measured from CDL 2019–2023.
+
+**Sampling, spray and check-in additions:** the mixed-field score is 60% soil mix (60%
+property contrast across OM/AWC/clay/drainage fixed-band weighted p90−p10 spreads + 40%
+inverse-Simpson soil-type diversity from equal-area per-field SSURGO map-unit shares) and
+40% crop-health mix (median per-scene within-field NDVI p90−p10, fixed 0–0.18 band) where
+real NDVI exists; fields without NDVI use the soil-only score and are tagged **“Partial —
+soil only; NDVI unavailable.”** (never imputed). The fixed absolute split is **≥60 → zone
+sampling (2–3 zones; ≥80 → 3 zones)**, **<60 → one simple composite sample**; sampling
+design is separate from High/Medium/Routine urgency, and bands are fixed rather than
+per-grower quantiles. Spray days average daily weather across each farm and count Apr–Oct
+farm-days meeting wind ≤4.5 m/s, precipitation ≤0.2 mm, mean temperature 5–30°C and
+RH ≤90%; weather is gridded/field-centroid, so comparison with stressed fields is
+farm-level screening, not causal. Check-in flags: low crop health (five-year mean peak
+NDVI <0.65, only where NDVI exists), poor drainage (poorly/very poorly drained), low
+organic matter (OM <3.0%) and low Soil Health Score (<55). Formulas, thresholds, coverage
+and limitations are in the skill `GUIDE.md`, manifest and supplementary report.
+
+**Demo findings:** Iowa averages 70.5 on soil (range 57.8–82.4), above Illinois (53.4) and
+Nebraska (53.7). `il-r3` (45.6) and `ne-r10` (48.5) are the lowest scorers and both are
+continuous corn; five fields total are continuous corn. Nebraska averages 20.9 days
+≥ 35°C and 480.9 mm growing-season rainfall versus 5.7 days/616.6 mm in Iowa and
+1.0 day/623.5 mm in Illinois. Real Sentinel-2 NDVI exists for 8 of 30 fields (Iowa 4/10,
+Illinois 4/10, Nebraska 0/10; 245 in-season scenes), so NDVI is shown only for covered
+fields and never imputed. The mixed-field score splits 8 of 30 fields to zone sampling
+(1 three-zone, 7 two-zone) and 22 to simple composite, with 22 soil-only partial fields.
+Watchlist check-in counts are IA 9 (poor drainage), IL 7 (2 low OM, 6 low score, 2 low
+NDVI) and NE 10 (10 low OM, 7 low score); five-year mean weather-suitable spray days are
+IL 73.0, IA 60.0 and NE 57.4.
+
+**Final verification & submission checklist:**
+
+- **Hosted dashboard:** <https://courtneypowell1022-bot.github.io/my-farm-advisor-skills/>
+  (served from the `gh-pages` branch; keep the repository public).
+- **Standalone dashboard file:** rebuild with `--grower all --export-html`, then open
+  `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/derived/dashboards/row-crop-intelligence/all-growers/latest/static/row-crop-intelligence-dashboard.html`.
+- **Repository validation:** `bash scripts/validate.sh` (all 45 checks pass) and
+  `bash scripts/check-commit-scope.sh --range mine/assignment-3..HEAD` (final-project scope
+  clean; no runtime data or generated HTML tracked).
+- **Dashboard checks:** `--check-inputs`, `--build`, and `--export-html` succeed for
+  `--grower all` and a single grower; the Dash app and offline static file both passed
+  headless Chromium checks at 1440×950 and 390×844 with all 9 charts, filters, map metric
+  switching, sortable/searchable tables, check-ins, and zero console/page errors or
+  horizontal overflow. The live GitHub Pages URL is verified after publishing.
 
 ### 🌱 My Farm Breeding Trial Management
 
