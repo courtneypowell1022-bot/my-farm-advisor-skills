@@ -565,10 +565,19 @@ grower includes **all fields on all of that grower's farms**; the demo build cov
 three growers (30 fields, 17,910.4 acres). Full narrative, interpretation and AI-usage
 notes are in
 [`reports/final-project/SUPPLEMENTARY_DASHBOARD_INFO.md`](reports/final-project/SUPPLEMENTARY_DASHBOARD_INFO.md).
+**Hosted dashboard (GitHub Pages):** <https://courtneypowell1022-bot.github.io/my-farm-advisor-skills/>.
 
-**Dependencies:** the runtime data-pipeline virtualenv (or `pip install -r
-my-farm-advisor/dashboard/row-crop-intelligence/requirements.txt`) with `dash` (tested
-4.5.2), `plotly` (7.2.0), `pandas`, `numpy`, `geopandas` and `rasterio`.
+**Dependencies:**
+
+- **Build and Dash server:** use the runtime data-pipeline virtualenv, or install the
+  skill requirements with
+  `pip install -r my-farm-advisor/dashboard/row-crop-intelligence/requirements.txt`.
+  Required Python packages are `dash` (tested 4.5.2), `plotly` (7.2.0), `pandas`, `numpy`,
+  `geopandas` and `rasterio`; the runtime venv also needs the existing data-pipeline
+  dependencies and built runtime layers.
+- **Static HTML dashboard:** only a modern web browser is needed. The exported file embeds
+  Plotly, CSS, data and printable check-ins, so it works offline without Python, a server or
+  an internet connection. The hosted GitHub Pages copy needs only a browser and internet.
 
 **Run the skill and create the dashboard:**
 
@@ -577,26 +586,32 @@ export DATA_PIPELINE_DATA_ROOT=/home/coder/my-farm-advisor-runtime
 PY="$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python"
 SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
 
-# Validate layers, build runtime tables/map/manifest, then serve
+# Validate layers, build runtime tables/map/manifest, then serve the Dash app
 "$PY" "$SKILL" --grower all --check-inputs
 "$PY" "$SKILL" --grower all --build
 "$PY" "$SKILL" --grower all --build --serve --host 127.0.0.1 --port 8050
 
+# Export the self-contained static HTML dashboard (no server needed)
+"$PY" "$SKILL" --grower all --export-html
+
 # All fields for one grower
 "$PY" "$SKILL" --grower ia-grower-01 --check-inputs
 "$PY" "$SKILL" --grower ia-grower-01 --build --serve --port 8051
+"$PY" "$SKILL" --grower ia-grower-01 --export-html
 ```
 
 **Where to look in the runtime dataset:** built tables, field-boundary GeoJSON, printable
-check-ins and the provenance manifest go to
+check-ins, static exports and the provenance manifest go to
 `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/derived/dashboards/row-crop-intelligence/<scope-slug>/latest/`
 (`all-growers` for multi-grower builds; the grower slug for one grower). The build writes
 `field_summary.csv`, `field_sampling.csv`, `soil_health.csv`, `spray_days_monthly.csv`,
 `weather_field_year.csv`, `crop_mix.csv`, `ndvi_year.csv`, `ndvi_timeseries.csv`,
 `boundaries.geojson`, `manifest.json` and one standalone printable
-`checkins/<grower>_checkin.html` per grower; raw inputs under `growers/` are only read,
-never modified or committed. `--export-html` also writes a self-contained static website
-copy (`static/index.html`) that opens offline or can be hosted on GitHub Pages.
+`checkins/<grower>_checkin.html` per grower. `--export-html` writes the static site under
+`static/`: `index.html` (hosted/static entry point),
+`row-crop-intelligence-dashboard.html` (same single self-contained file for sharing or
+upload), and `checkins/` (printable check-in copies). Raw inputs under `growers/` are only
+read, never modified or committed.
 
 **Dashboard sections:** grower/year filter bar and KPI cards; generated findings and
 recommended actions; soil component ranking, organic-matter vs. CEC scatter, formula and
