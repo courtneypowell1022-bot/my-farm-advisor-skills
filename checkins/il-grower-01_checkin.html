@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grower check-in — Illinois Grower 01</title>
+<style>
+  :root { --ink:#1e2d23; --muted:#5f7064; --line:#dbe3da; --green:#27523b; --green-soft:#eef4ed; --amber:#a96d16; --red:#9e3d2c; --blue:#2c6e8f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f3f5ef; color:var(--ink); font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; font-size:11px; line-height:1.42; }
+  .checkin-page { width:8.5in; max-width:100%; margin:18px auto; padding:24px 26px 20px; background:#fff; border:1px solid var(--line); box-shadow:0 8px 24px rgba(20,40,28,.08); }
+  .checkin-top { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; border-bottom:2px solid var(--green); padding-bottom:9px; margin-bottom:10px; }
+  .eyebrow { margin:0 0 2px; font-size:8.5px; font-weight:750; letter-spacing:.13em; text-transform:uppercase; color:var(--green); }
+  h1 { margin:0; font-size:20px; letter-spacing:-.02em; line-height:1.12; }
+  .subtitle { margin:3px 0 0; color:var(--muted); font-size:10px; }
+  .meta { text-align:right; color:var(--muted); font-size:9.5px; white-space:nowrap; }
+  .stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; margin-bottom:9px; }
+  .stat { background:#f7faf5; border:1px solid #dfe8dc; border-radius:7px; padding:6px 8px; }
+  .stat span { display:block; font-size:7.5px; text-transform:uppercase; letter-spacing:.09em; color:var(--muted); font-weight:750; }
+  .stat strong { display:block; font-size:14px; line-height:1.2; }
+  .coverage { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; margin:5px 0 8px; color:#34483a; font-size:9.8px; }
+  .flag-chip { display:inline-block; border:1px solid #d6e2d5; background:#eef4ed; color:#315b43; border-radius:999px; padding:1px 6px; margin:1px 3px 1px 0; font-size:8.7px; font-weight:650; }
+  .flag-chip b { margin-left:3px; }
+  .flag-chip small { display:block; margin-top:0; font-size:7.7px; font-weight:500; color:#486355; }
+  .sections { display:grid; grid-template-columns:1.25fr .75fr; gap:10px; margin-bottom:8px; }
+  .panel { border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fbfcfa; }
+  .panel h2 { margin:0 0 4px; font-size:10px; text-transform:uppercase; letter-spacing:.09em; color:#3b5c47; }
+  .panel p { margin:0; font-size:9.5px; color:#34483a; }
+  .plan-zone { background:#e6f1e7; border-color:#bcd5be; color:#1f5839; }
+  .plan-simple { background:#fbf0df; border-color:#e5cfaa; color:#84520d; }
+  .flag-low_crop_health { background:#f9e9e4; border-color:#e7c1b5; color:#8d3a27; }
+  .flag-poor_drainage { background:#e9f1f6; border-color:#bfd5e2; color:#255d79; }
+  .flag-low_organic_matter { background:#fbf2dc; border-color:#e6d19e; color:#7b5510; }
+  .flag-low_soil_health { background:#f3ebf5; border-color:#d8c2de; color:#5d3d68; }
+  .watch-table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .watch-table th { text-align:left; font-size:8px; text-transform:uppercase; letter-spacing:.08em; color:#486355; padding:4px 5px; background:#edf4ec; border:1px solid #d7e2d6; }
+  .watch-table td { vertical-align:top; padding:5px; border:1px solid #dfe7dd; font-size:9px; }
+  .field-cell { width:16%; }
+  .flags-cell { width:38%; }
+  .plan-cell { width:21%; }
+  .next-cell { width:25%; }
+  .field-cell strong { display:block; font-size:10px; }
+  .field-cell small, .plan-cell small { display:block; color:var(--muted); font-size:7.8px; margin-top:2px; }
+  .plan { display:inline-block; border:1px solid #d6e2d5; border-radius:5px; padding:1px 5px; font-size:8.4px; font-weight:700; }
+  .partial { margin-top:2px; color:#84520d; font-size:7.8px; font-style:italic; }
+  .none { margin:8px 0; color:var(--muted); }
+  .clear { margin:4px 0 0; color:var(--muted); font-size:9px; }
+  .foot { margin-top:8px; padding-top:6px; border-top:1px solid var(--line); color:var(--muted); font-size:8px; line-height:1.4; }
+  @media print {
+    @page { size:letter portrait; margin:0.38in; }
+    body { background:#fff; font-size:9.6px; }
+    .checkin-page { width:auto; max-width:none; margin:0; padding:0; border:0; box-shadow:none; }
+  }
+</style>
+</head>
+<body>
+<article class="checkin-page" data-grower="il-grower-01">
+  <header class="checkin-top">
+    <div>
+      <p class="eyebrow">My Farm Advisor · Grower check-in</p>
+      <h1>Illinois Grower 01</h1>
+      <p class="subtitle">IL · 10 fields · 6,468.9 acres · 5-year average · Apr–Oct</p>
+    </div>
+    <div class="meta">Generated 2026-12-24<br>One page per grower · printable</div>
+  </header>
+  <div class="stats"><div class="stat"><span>Fields</span><strong>10</strong></div><div class="stat"><span>Acres</span><strong>6,468.9</strong></div><div class="stat"><span>Watchlist</span><strong>7 of 10</strong></div><div class="stat"><span>Zone sampling</span><strong>2 of 10</strong></div><div class="stat"><span>Good spray days</span><strong>73.0</strong></div></div>
+  <div class="coverage">
+    <span><strong>Sampling rule:</strong> score ≥60 → Zone sampling (2–3 zones); below → Simple composite sample.</span>
+    <span><strong>NDVI coverage:</strong> 4 of 10 fields; 6 field(s) scored soil-only and marked “Partial — soil only; NDVI unavailable.”.</span>
+  </div>
+  <div class="sections">
+    <div class="panel">
+      <h2>Watchlist flags</h2>
+      <div><span class="flag-chip flag-low_crop_health">Low crop health <b>2</b></span><span class="flag-chip flag-poor_drainage">Poor drainage <b>0</b></span><span class="flag-chip flag-low_organic_matter">Low organic matter <b>2</b></span><span class="flag-chip flag-low_soil_health">Low Soil Health Score <b>6</b></span></div>
+    </div>
+    <div class="panel">
+      <h2>Spray window context</h2>
+      <p>5-year average · Apr–Oct: 73.0 weather-suitable spray days in the Apr–Oct season; best month September (16.0 days/month). Weather is gridded at field centroids and these generic thresholds are a screening aid, not a product label or field-trafficability test.</p>
+    </div>
+  </div>
+  <table class="watch-table"><thead><tr><th>Field</th><th>Watch flags and evidence</th><th>Sampling plan</th><th>Next check</th></tr></thead><tbody><tr><td class="field-cell"><strong>il-r3</strong><small>Iroquois · 681 ac</small></td><td class="flags-cell"><span class="flag-chip flag-low_organic_matter">Low organic matter<small>OM 2.6% &lt; 3.0%</small></span><span class="flag-chip flag-low_soil_health">Low Soil Health Score<small>Score 45.6 &lt; 55</small></span></td><td class="plan-cell"><span class="plan plan-simple">Simple composite sample</span><small>Mixed score 56.4 · High sampling priority</small></td><td class="next-cell">Soil-test organic matter and fertility; one composite sample is enough</td></tr><tr><td class="field-cell"><strong>il-r10</strong><small>Iroquois · 542 ac</small></td><td class="flags-cell"><span class="flag-chip flag-low_organic_matter">Low organic matter<small>OM 2.8% &lt; 3.0%</small></span><span class="flag-chip flag-low_soil_health">Low Soil Health Score<small>Score 51.6 &lt; 55</small></span></td><td class="plan-cell"><span class="plan plan-zone">Zone sampling (2–3 zones)</span><div class="partial">Partial — soil only; NDVI unavailable.</div><small>Mixed score 61.9 · High sampling priority</small></td><td class="next-cell">Soil-test organic matter and fertility; collect 2–3 zone samples</td></tr><tr><td class="field-cell"><strong>il-r4</strong><small>Iroquois · 648 ac</small></td><td class="flags-cell"><span class="flag-chip flag-low_crop_health">Low crop health<small>Peak NDVI 0.65 &lt; 0.65</small></span><span class="flag-chip flag-low_soil_health">Low Soil Health Score<small>Score 53.6 &lt; 55</small></span></td><td class="plan-cell"><span class="plan plan-simple">Simple composite sample</span><small>Mixed score 56.9 · Medium sampling priority</small></td><td class="next-cell">Scout canopy and verify the NDVI pattern; one composite sample is enough</td></tr><tr><td class="field-cell"><strong>il-r5</strong><small>Iroquois · 608 ac</small></td><td class="flags-cell"><span class="flag-chip flag-low_soil_health">Low Soil Health Score<small>Score 50.6 &lt; 55</small></span></td><td class="plan-cell"><span class="plan plan-zone">Zone sampling (2–3 zones)</span><div class="partial">Partial — soil only; NDVI unavailable.</div><small>Mixed score 60.5 · Medium sampling priority</small></td><td class="next-cell">Soil-test the limiting constraint; collect 2–3 zone samples</td></tr><tr><td class="field-cell"><strong>il-r9</strong><small>Iroquois · 548 ac</small></td><td class="flags-cell"><span class="flag-chip flag-low_soil_health">Low Soil Health Score<small>Score 51.3 &lt; 55</small></span></td><td class="plan-cell"><span class="plan plan-simple">Simple composite sample</span><div class="partial">Partial — soil only; NDVI unavailable.</div><small>Mixed score 50.7 · Medium sampling priority</small></td><td class="next-cell">Soil-test the limiting constraint; one composite sample is enough</td></tr><tr><td class="field-cell"><strong>il-r6</strong><small>Iroquois · 603 ac</small></td><td class="flags-cell"><span class="flag-chip flag-low_soil_health">Low Soil Health Score<small>Score 54.9 &lt; 55</small></span></td><td class="plan-cell"><span class="plan plan-simple">Simple composite sample</span><div class="partial">Partial — soil only; NDVI unavailable.</div><small>Mixed score 51.3 · Medium sampling priority</small></td><td class="next-cell">Soil-test the limiting constraint; one composite sample is enough</td></tr><tr><td class="field-cell"><strong>il-r1</strong><small>Iroquois · 957 ac</small></td><td class="flags-cell"><span class="flag-chip flag-low_crop_health">Low crop health<small>Peak NDVI 0.64 &lt; 0.65</small></span></td><td class="plan-cell"><span class="plan plan-simple">Simple composite sample</span><small>Mixed score 59.6 · Routine sampling priority</small></td><td class="next-cell">Scout canopy and verify the NDVI pattern; one composite sample is enough</td></tr></tbody></table>
+  <p class="clear"><strong>No watch flags:</strong> il-r2, il-r7, il-r8.</p>
+  <footer class="foot">
+    Screening and decision support only. Check-in flags: low crop health = covered five-year mean peak NDVI &lt; 0.65 (missing NDVI is unavailable, not low or healthy); low organic matter = field-average OM &lt; 3.0%; poor drainage = poorly or very poorly drained; low soil score = Soil Health Score &lt; 55. Spray-day thresholds: wind ≤ 4.5 m/s, precipitation ≤ 0.2 mm, mean temperature 5.0–30.0°C, RH ≤ 90.0%. Verify with field scouting, current soil tests and local expertise.
+  </footer>
+</article>
+</body>
+</html>
