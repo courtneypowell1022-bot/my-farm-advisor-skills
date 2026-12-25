@@ -20,6 +20,7 @@ from dashboard_charts import (
     build_actions,
     build_climate_insight,
     build_climate_snapshot_figure,
+    build_context_insight,
     build_climate_trend_figure,
     build_crop_mix_figure,
     build_findings,
@@ -293,6 +294,7 @@ def _layout(data: DashboardData) -> html.Div:
     cards0, note0 = compute_kpis(data, fields0, year0)
     findings0 = build_findings(data, fields0, year0)
     actions0 = build_actions(data, fields0, year0)
+    context0 = build_context_insight(data, fields0, year0)
     climate0 = build_climate_insight(data, fields0, year0)
     ndvi0 = build_ndvi_insight(data, fields0)
     lowest0 = fields0.loc[fields0["soil_health_score"].idxmin()]
@@ -470,6 +472,23 @@ def _layout(data: DashboardData) -> html.Div:
                                     ),
                                 ],
                                 className="chart-grid two-col",
+                            ),
+                            html.Div(
+                                [
+                                    html.H3("Interpretation & context", className="card-heading"),
+                                    html.P(
+                                        "Short, data-derived readings for the current filtered scope. "
+                                        "Patterns are descriptive, limited by partial NDVI coverage, and "
+                                        "not causal estimates or yield predictions.",
+                                        className="card-kicker",
+                                    ),
+                                    html.Ol(
+                                        finding_list(context0),
+                                        id="context-list",
+                                        className="insight-list",
+                                    ),
+                                ],
+                                className="card context-card",
                             ),
                         ],
                         id="overview",
@@ -1144,6 +1163,7 @@ def create_app(artifact_dir: str | Path) -> Dash:
         Output("scope-note", "children"),
         Output("findings-list", "children"),
         Output("actions-list", "children"),
+        Output("context-list", "children"),
         Output("soil-figure", "figure"),
         Output("soil-figure", "style"),
         Output("soil-scatter-figure", "figure"),
@@ -1177,6 +1197,7 @@ def create_app(artifact_dir: str | Path) -> Dash:
         cards, note = compute_kpis(data, fields_scope, year)
         findings = build_findings(data, fields_scope, year)
         actions = build_actions(data, fields_scope, year)
+        context = build_context_insight(data, fields_scope, year)
         climate = build_climate_insight(data, fields_scope, year)
         ndvi = build_ndvi_insight(data, fields_scope)
 
@@ -1216,6 +1237,7 @@ def create_app(artifact_dir: str | Path) -> Dash:
             note,
             finding_list(findings),
             action_list(actions),
+            finding_list(context),
             soil_figure,
             _graph_style(soil_figure),
             build_soil_scatter_figure(data, fields_scope),

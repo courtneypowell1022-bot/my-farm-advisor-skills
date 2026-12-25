@@ -43,6 +43,7 @@
   min-width: 0;
 }
 .card.flush { padding: 14px 12px 12px; }
+.context-card { margin-top: 16px; }
 .card-heading {
   margin: 0 0 4px;
   font-size: 14.5px;

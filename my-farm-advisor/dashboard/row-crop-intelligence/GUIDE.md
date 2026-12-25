@@ -321,7 +321,7 @@ The Dash app is source in `src/dashboard_app.py` with chart builders in
 check-in payload/HTML rendering in `src/dashboard_checkin.py`, and data
 preparation in `src/dashboard_data.py`.
 
-1. **Overview** — global grower/year filter bar, six KPI cards, dynamic findings and ranked next steps.
+1. **Overview** — global grower/year filter bar, six KPI cards, dynamic findings, ranked next steps and data-derived interpretation & context (north/south geography, climate/coverage and drainage–vegetation readings with causal caveats).
 2. **Soil & sustainability** — stacked component ranking, organic-matter vs. CEC scatter sized by AWC, score formula and weight card, lowest-field detail, crop mix/rotation chart.
 3. **Sampling plan** — mixed-field score stacked bars (soil-mix and crop-health contributions, striped amber partial soil-only bars, fixed 60/80 lines), formula/component cards, insight stats and a sortable/filterable sampling audit table.
 4. **Geospatial map** — shared-scale choropleth panels by grower on an Albers USA equal-area view (WGS84 boundaries); defaults to mixed-field sampling score with zone/simple centroid markers, sampling-design legend entries and hover showing sampling design, partial status, priority and context. Metric selector also offers Soil Health Score, rotation diversity, precipitation and heat days.

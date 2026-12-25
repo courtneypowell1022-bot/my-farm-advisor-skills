@@ -29,6 +29,7 @@ from dashboard_charts import (
     build_actions,
     build_climate_insight,
     build_climate_snapshot_figure,
+    build_context_insight,
     build_climate_trend_figure,
     build_crop_mix_figure,
     build_findings,
@@ -293,6 +294,7 @@ def build_static_payload(data: DashboardData) -> dict[str, Any]:
             cards, note = compute_kpis(data, fields_scope, year)
             findings = build_findings(data, fields_scope, year)
             actions = build_actions(data, fields_scope, year)
+            context = build_context_insight(data, fields_scope, year)
             climate = build_climate_insight(data, fields_scope, year)
             spray = build_spray_insight(data, fields_scope, year)
             checkins = checkin_pages(
@@ -307,6 +309,7 @@ def build_static_payload(data: DashboardData) -> dict[str, Any]:
                 "note": html_lib.escape(str(note)),
                 "findings": render_component(finding_list(findings)),
                 "actions": render_component(action_list(actions)),
+                "context": render_component(finding_list(context)),
                 "climateTrendFig": _fig_payload(
                     build_climate_trend_figure(data, fields_scope, year)
                 ),
@@ -570,6 +573,7 @@ _APP_JS = r"""
     applyHtml('scope-note', year.note);
     applyHtml('findings-list', year.findings);
     applyHtml('actions-list', year.actions);
+    applyHtml('context-list', year.context);
     renderChart('climate-trend-figure', year.climateTrendFig);
     renderChart('climate-snapshot-figure', year.climateSnapshotFig);
     applyHtml('climate-stats', year.climateStats);

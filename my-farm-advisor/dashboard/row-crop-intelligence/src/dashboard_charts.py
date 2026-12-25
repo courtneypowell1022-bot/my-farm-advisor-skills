@@ -423,6 +423,196 @@ def build_findings(data: Any, fields_scope: pd.DataFrame, year: Any) -> list[tup
     return findings
 
 
+def _ndvi_phrase(covered: pd.Series, total: int) -> str:
+    covered = pd.to_numeric(covered, errors="coerce").dropna()
+    if covered.empty:
+        return "no NDVI coverage"
+    return f"{covered.mean():.2f} ({len(covered)} of {total} fields covered)"
+
+
+def build_context_insight(
+    data: Any, fields_scope: pd.DataFrame, year: Any
+) -> list[tuple[str, str]]:
+    """Generate short, data-derived regional, climate and drainage context.
+
+    These are descriptive readings of the current filtered scope, not causal
+    claims; partial NDVI coverage and grower-confounded conditions are stated
+    explicitly rather than filled in.
+    """
+    scope = fields_scope.copy()
+    n_fields = len(scope)
+    covered = scope[
+        scope["has_ndvi"].fillna(False) & scope["ndvi_peak_mean"].notna()
+    ]
+    lat = pd.to_numeric(scope["centroid_lat"], errors="coerce")
+    context: list[tuple[str, str]] = []
+
+    # Geography: compare the northernmost and southernmost groups in scope.
+    if scope["grower"].nunique() > 1:
+        grouped = (
+            scope.assign(_lat=lat)
+            .groupby("grower", as_index=True)
+            .agg(
+                lat=("_lat", "mean"),
+                om=("soil_om_pct", "mean"),
+                ndvi=("ndvi_peak_mean", "mean"),
+                ndvi_n=("ndvi_peak_mean", lambda s: int(s.notna().sum())),
+                n=("field_id", "count"),
+            )
+            .dropna(subset=["lat"])
+        )
+        if len(grouped) >= 2:
+            north_slug = grouped["lat"].idxmax()
+            south_slug = grouped["lat"].idxmin()
+            north = grouped.loc[north_slug]
+            south = grouped.loc[south_slug]
+            north_phrase = _ndvi_phrase(
+                scope.loc[scope["grower"] == north_slug, "ndvi_peak_mean"],
+                int(north["n"]),
+            )
+            south_phrase = _ndvi_phrase(
+                scope.loc[scope["grower"] == south_slug, "ndvi_peak_mean"],
+                int(south["n"]),
+            )
+            if int(north["ndvi_n"]) == 0 and int(south["ndvi_n"]) == 0:
+                ndvi_sentence = (
+                    "Neither group has Sentinel-2 NDVI coverage, so vegetation is not "
+                    "inferred from location or soil."
+                )
+            else:
+                ndvi_sentence = (
+                    f"Covered-field peak NDVI is {north_phrase} vs. {south_phrase}."
+                )
+            geo_text = (
+                f"By mean field latitude, the northernmost group "
+                f"({data.grower_display(str(north_slug))}, {north['lat']:.1f}°N) averages "
+                f"{north['om']:.1f}% organic matter versus {south['om']:.1f}% in the "
+                f"southernmost group ({data.grower_display(str(south_slug))}, "
+                f"{south['lat']:.1f}°N). {ndvi_sentence} This is regional context, not a "
+                "within-farm gradient."
+            )
+        else:
+            geo_text = (
+                "Latitude coordinates are unavailable for this scope, so north–south "
+                "position cannot be compared."
+            )
+    else:
+        ordered = scope.assign(_lat=lat).dropna(subset=["_lat"]).sort_values("_lat", ascending=False)
+        half = max(1, len(ordered) // 2)
+        north = ordered.iloc[:half]
+        south = ordered.iloc[half:]
+        if len(north) and len(south):
+            if len(covered) == 0:
+                ndvi_sentence = (
+                    "Sentinel-2 NDVI does not cover these fields, so no north–south "
+                    "vegetation pattern is inferred."
+                )
+            else:
+                ndvi_sentence = (
+                    f"Covered-field peak NDVI is "
+                    f"{_ndvi_phrase(north['ndvi_peak_mean'], len(north))} in the north vs. "
+                    f"{_ndvi_phrase(south['ndvi_peak_mean'], len(south))} in the south; "
+                    "treat this as a scouting prompt, not a causal gradient."
+                )
+            geo_text = (
+                f"Within this grower, the northern half of fields averages "
+                f"{north['soil_om_pct'].mean():.1f}% organic matter versus "
+                f"{south['soil_om_pct'].mean():.1f}% in the southern half. "
+                + ndvi_sentence
+            )
+        else:
+            geo_text = (
+                "Too few fields with coordinates are in scope to compare north and south."
+            )
+    context.append(("Geography", geo_text))
+
+    # Climate and coverage: use the selected season, but never impute NDVI.
+    weather = _filtered_weather(data, scope, year)
+    gstats = _grower_climate_stats(data, scope, year)
+    label = _segment_label(data, year)
+    if len(gstats) > 1:
+        driest = gstats["precip_mm"].idxmin()
+        hottest = gstats["hot_days"].idxmax()
+        hot_scope = scope[scope["grower"] == hottest]
+        hot_covered = int(
+            (
+                hot_scope["has_ndvi"].fillna(False)
+                & hot_scope["ndvi_peak_mean"].notna()
+            ).sum()
+        )
+        if str(driest) == str(hottest):
+            weather_phrase = (
+                f"{data.grower_display(str(driest))} is both driest "
+                f"({gstats.loc[driest, 'precip_mm']:.0f} mm) and hottest "
+                f"({gstats.loc[hottest, 'hot_days']:.1f} days ≥35°C)"
+            )
+        else:
+            weather_phrase = (
+                f"{data.grower_display(str(driest))} averages the least rainfall "
+                f"({gstats.loc[driest, 'precip_mm']:.0f} mm) and "
+                f"{data.grower_display(str(hottest))} the most heat-stress days "
+                f"({gstats.loc[hottest, 'hot_days']:.1f} days ≥35°C)"
+            )
+        climate_text = (
+            f"{label}: {weather_phrase}; Sentinel-2 covers {hot_covered} of "
+            f"{len(hot_scope)} fields in that hottest group. Missing NDVI is not treated "
+            "as poor crop health, and weather–vegetation links here are descriptive, not "
+            "causal."
+        )
+    elif not weather.empty:
+        row = weather[["precip_mm", "gdd", "hot_days", "dry_spell_max"]].mean()
+        climate_text = (
+            f"{label}: fields average {row['precip_mm']:.0f} mm precipitation, "
+            f"{row['gdd']:,.0f} GDD and {row['hot_days']:.1f} days ≥35°C; Sentinel-2 "
+            f"covers {len(covered)} of {n_fields} fields. Weather–vegetation links are "
+            "not inferred for uncovered fields and are descriptive, not causal."
+        )
+    else:
+        climate_text = (
+            "No weather rows are available for the selected year and scope; climate "
+            "context cannot be computed."
+        )
+    context.append(("Climate & coverage", climate_text))
+
+    # Drainage and vegetation: only compare real NDVI-covered fields.
+    if len(covered):
+        by_drain = covered.assign(
+            _ndvi=pd.to_numeric(covered["ndvi_peak_mean"], errors="coerce")
+        ).dropna(subset=["_ndvi"])
+        groups = (
+            by_drain.groupby("drainage_class", as_index=True)
+            .agg(n=("field_id", "count"), ndvi=("_ndvi", "mean"))
+            .sort_values(["n", "ndvi"], ascending=[False, False])
+        )
+        if len(groups) >= 2:
+            parts = [
+                f"{str(cls).lower()} fields average {row['ndvi']:.2f} (n={int(row['n'])})"
+                for cls, row in groups.head(3).iterrows()
+            ]
+            drain_text = (
+                f"Among {int(groups['n'].sum())} fields with real Sentinel-2 NDVI, "
+                + "; ".join(parts)
+                + ". Drainage class aligns with grower/state in this runtime and the "
+                "NDVI sample is small, so read this as a scouting prompt rather than a "
+                "vegetation response to drainage alone."
+            )
+        else:
+            cls = groups.index[0] if len(groups) else "one class"
+            drain_text = (
+                f"All {len(covered)} NDVI-covered fields are in one drainage class "
+                f"({str(cls).lower()}), so this scope cannot isolate a drainage–vegetation "
+                "contrast. Drainage remains a soil constraint and scouting prompt."
+            )
+    else:
+        drain_text = (
+            f"No fields in this scope have Sentinel-2 NDVI, so a drainage–vegetation "
+            "pattern cannot be interpreted. Missing NDVI is shown as unavailable, never "
+            "as poor crop health."
+        )
+    context.append(("Drainage & vegetation", drain_text))
+    return context
+
+
 def build_actions(data: Any, fields_scope: pd.DataFrame, year: Any) -> list[tuple[str, str]]:
     n_fields = len(fields_scope)
     soil_low = fields_scope.loc[fields_scope["soil_health_score"].idxmin()]

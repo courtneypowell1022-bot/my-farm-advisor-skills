@@ -613,8 +613,9 @@ check-ins, static exports and the provenance manifest go to
 upload), and `checkins/` (printable check-in copies). Raw inputs under `growers/` are only
 read, never modified or committed.
 
-**Dashboard sections:** grower/year filter bar and KPI cards; generated findings and
-recommended actions; soil component ranking, organic-matter vs. CEC scatter, formula and
+**Dashboard sections:** grower/year filter bar and KPI cards; generated findings,
+recommended actions and data-derived interpretation & context (geography, climate/coverage
+and drainage–vegetation readings with non-causal caveats); soil component ranking, organic-matter vs. CEC scatter, formula and
 lowest-field detail; crop-mix/rotation chart; **sampling plan** with mixed-field score bars,
 formula and audit table; shared-scale grower field map (defaulting to the mixed-field score,
 with sampling-design markers/legend and Albers USA projection); annual climate trends and
