@@ -452,8 +452,9 @@ for multiple growers. The repository root README lists dependencies and commands
   blob pages) all worked offline. The export command is documented in the skill GUIDE and
   root README.
 - Repository validation (`bash scripts/validate.sh`) and the commit-scope guard
-  (`scripts/check-commit-scope.sh --range mine/main..HEAD`) are run before submission; see
-  the final submission note for their latest results.
+  (`scripts/check-commit-scope.sh --range mine/assignment-3..HEAD`, since `final-project`
+  builds on `assignment-3`) are run before submission; see the final submission note for
+  their latest results.
 
 ### Known limitations
 

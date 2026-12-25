@@ -31,8 +31,11 @@ SKILL=my-farm-advisor/dashboard/row-crop-intelligence/src/row_crop_dashboard.py
 "$PY" "$SKILL" --grower all --check-inputs
 "$PY" "$SKILL" --grower all --build
 bash scripts/validate.sh
-scripts/check-commit-scope.sh --range mine/main..HEAD
+scripts/check-commit-scope.sh --range mine/assignment-3..HEAD
 ```
+
+Use the appropriate base branch for your feature branch; for this repository's
+`final-project` branch the final-project-only diff is `mine/assignment-3..HEAD`.
 
 Smoke-test the app over HTTP (`--serve`) and exercise the Dash callbacks for all
 growers and at least one single-grower scope before shipping. Do not rely only

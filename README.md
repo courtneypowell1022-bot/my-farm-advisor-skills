@@ -654,6 +654,21 @@ Watchlist check-in counts are IA 9 (poor drainage), IL 7 (2 low OM, 6 low score,
 NDVI) and NE 10 (10 low OM, 7 low score); five-year mean weather-suitable spray days are
 IL 73.0, IA 60.0 and NE 57.4.
 
+**Final verification & submission checklist:**
+
+- **Hosted dashboard:** <https://courtneypowell1022-bot.github.io/my-farm-advisor-skills/>
+  (served from the `gh-pages` branch; keep the repository public).
+- **Standalone dashboard file:** rebuild with `--grower all --export-html`, then open
+  `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/derived/dashboards/row-crop-intelligence/all-growers/latest/static/row-crop-intelligence-dashboard.html`.
+- **Repository validation:** `bash scripts/validate.sh` (all 45 checks pass) and
+  `bash scripts/check-commit-scope.sh --range mine/assignment-3..HEAD` (final-project scope
+  clean; no runtime data or generated HTML tracked).
+- **Dashboard checks:** `--check-inputs`, `--build`, and `--export-html` succeed for
+  `--grower all` and a single grower; the Dash app and offline static file both passed
+  headless Chromium checks at 1440×950 and 390×844 with all 9 charts, filters, map metric
+  switching, sortable/searchable tables, check-ins, and zero console/page errors or
+  horizontal overflow. The live GitHub Pages URL is verified after publishing.
+
 ### 🌱 My Farm Breeding Trial Management
 
 | Area | Examples of work |

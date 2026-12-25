@@ -356,10 +356,12 @@ map metric is interactive and uses the same filtered scope.
 "$PY" "$SKILL" --grower ia-grower-01 --check-inputs
 "$PY" "$SKILL" --grower ia-grower-01 --build
 bash scripts/validate.sh
-scripts/check-commit-scope.sh --range mine/main..HEAD
+scripts/check-commit-scope.sh --range mine/assignment-3..HEAD
 ```
 
-`--check-inputs` fails loudly if a grower, farm, boundary, weather year, CDL
+Use the base branch your feature branch was cut from in place of `mine/assignment-3`
+(for this repository's `final-project` branch the final-project-only diff is
+`mine/assignment-3..HEAD`). `--check-inputs` fails loudly if a grower, farm, boundary, weather year, CDL
 year, required column, field-level soil summary, per-field soil-type GeoJSON or
 full SSURGO component table is missing. The repository guard rejects runtime
 directories and generated tables in commits; keep all dashboard outputs under
